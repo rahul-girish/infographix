@@ -22,6 +22,7 @@ from backend.app.db.session import SessionLocal, engine
 from backend.app.governance.config import governance_settings
 from backend.app.governance.exceptions import GovernanceError
 from backend.app.governance.services.policy_service import PolicyService
+from backend.app.services.keepalive import DatabaseKeepAlive, PeerKeepAlive
 
 
 @asynccontextmanager
@@ -34,6 +35,42 @@ async def lifespan(app: FastAPI):
         finally:
             db.close()
     yield
+    keepalive: PeerKeepAlive | None = None
+    if (
+        settings.KEEPALIVE_ENABLED
+        and settings.INFERENCE_SERVICE_URL
+        and settings.KEEPALIVE_INTERVAL_SECONDS > 0
+    ):
+        keepalive = PeerKeepAlive(
+            peer_url=settings.INFERENCE_SERVICE_URL,
+            ping_path="/health/live",
+            interval_seconds=settings.KEEPALIVE_INTERVAL_SECONDS,
+            timeout_seconds=settings.KEEPALIVE_TIMEOUT_SECONDS,
+            service_name="infographix-backend",
+        )
+        keepalive.start()
+    app.state.keepalive = keepalive
+
+    db_keepalive: DatabaseKeepAlive | None = None
+    if (
+        settings.DB_KEEPALIVE_ENABLED
+        and settings.DB_KEEPALIVE_INTERVAL_SECONDS > 0
+        and not settings.DATABASE_URL.startswith("sqlite")
+    ):
+        db_keepalive = DatabaseKeepAlive(
+            engine=engine,
+            interval_seconds=settings.DB_KEEPALIVE_INTERVAL_SECONDS,
+        )
+        db_keepalive.start()
+    app.state.db_keepalive = db_keepalive
+
+    try:
+        yield
+    finally:
+        if keepalive is not None:
+            await keepalive.stop()
+        if db_keepalive is not None:
+            await db_keepalive.stop()
 
 
 app = FastAPI(
