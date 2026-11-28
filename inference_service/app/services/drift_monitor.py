@@ -23,7 +23,7 @@ from scipy.stats import ks_2samp
 
 logger = logging.getLogger(__name__)
 
-DEFAULT_REFERENCE_PATH = Path(__file__).resolve().parent.parent / "data" / "drift_reference.json"
+DEFAULT_REFERENCE_PATH = Path(__file__).resolve().parent.parent / "drift_reference.json"
 
 
 @dataclass(frozen=True)
