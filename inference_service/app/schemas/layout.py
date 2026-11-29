@@ -26,8 +26,8 @@ class PosterRequestPayload(BaseModel):
     authors: Union[str, List[str]] = ""
     affiliations: Union[str, List[str]] = ""
     orientation: Literal["landscape", "portrait"] = "landscape"
-    canvasWidth: Optional[int] = Field(default=None, ge=400, le=4000)
-    canvasHeight: Optional[int] = Field(default=None, ge=400, le=4000)
+    canvasWidth: Optional[int] = Field(default=None, gt=0, lt=4000)
+    canvasHeight: Optional[int] = Field(default=None, gt=0, lt=4000)
     preferredColumns: Optional[int] = Field(
         default=None,
         ge=1,

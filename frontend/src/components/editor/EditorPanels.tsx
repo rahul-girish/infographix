@@ -1,4 +1,4 @@
-import { useRef, type ChangeEvent } from "react";
+import { useRef, useState, type ChangeEvent } from "react";
 import {
   AlignCenter,
   AlignHorizontalJustifyCenter,
@@ -13,17 +13,20 @@ import {
   ArrowUp,
   Bold,
   Circle,
+  Copy,
   Eye,
   EyeOff,
   FolderOpen,
   FolderPlus,
   ImagePlus,
   Italic,
+  Layers,
   Lock,
   LockKeyholeOpen,
   Minus,
   Plus,
   RectangleHorizontal,
+  Sliders,
   Trash2,
   Type,
   Underline,
@@ -67,15 +70,30 @@ const ACCENT_PRESETS = [
   ["Violet", "#7048db"],
   ["Teal", "#087f9b"],
   ["Emerald", "#14866d"],
+  ["Crimson", "#be123c"],
   ["Slate", "#334155"],
 ];
 
-export function EditorSidebar({ onError }: { onError: (message: string) => void }) {
+export function EditorSidebar({
+  onError,
+  initialTab = "elements",
+  onElementAdded,
+}: {
+  onError: (message: string) => void;
+  initialTab?: "elements" | "layers";
+  onElementAdded?: () => void;
+}) {
   const imageInput = useRef<HTMLInputElement>(null);
+  const [activeTab, setActiveTab] = useState<"elements" | "layers">(initialTab);
   const addElement = useEditorStore((state) => state.addElement);
   const updatePoster = useEditorStore((state) => state.updatePoster);
   const document = useEditorStore((state) => state.document);
   const selectedId = useEditorStore((state) => state.selectedId);
+
+  function handleAdd(el: PosterElement) {
+    addElement(el);
+    onElementAdded?.();
+  }
 
   async function addImage(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
@@ -83,7 +101,7 @@ export function EditorSidebar({ onError }: { onError: (message: string) => void 
     try {
       const { dataUrl, width, height } = await assetsService.readImageWithMetadata(file);
       const scale = Math.min(300 / width, 240 / height, 1);
-      addElement({
+      handleAdd({
         id: crypto.randomUUID(),
         type: "image",
         name: file.name,
@@ -108,216 +126,242 @@ export function EditorSidebar({ onError }: { onError: (message: string) => void 
 
   return (
     <aside className="editor-sidebar">
-      <div className="editor-panel-title">
-        <strong>Canvas Tools</strong>
-        <small>Adjust layout or add blocks</small>
+      <div className="sidebar-tab-bar" role="tablist">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "elements"}
+          className={activeTab === "elements" ? "sidebar-tab active" : "sidebar-tab"}
+          onClick={() => setActiveTab("elements")}
+        >
+          <Plus size={14} /> Add
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "layers"}
+          className={activeTab === "layers" ? "sidebar-tab active" : "sidebar-tab"}
+          onClick={() => setActiveTab("layers")}
+        >
+          <Layers size={14} /> Layers
+          <span className="tab-count">{document?.elements.length || 0}</span>
+        </button>
       </div>
+
       <div className="sidebar-scroll">
-        <div className="editor-sidebar-section">
-          <span className="sidebar-label">HEADER ACCENT</span>
-          <div className="sidebar-template-list">
-            {ACCENT_PRESETS.map(([name, color]) => (
-              <button
-                key={color}
-                className={
-                  document?.accentColor === color
-                    ? "sidebar-template active"
-                    : "sidebar-template"
-                }
-                onClick={() => {
-                  updatePoster({ accentColor: color });
-                  const header = document?.elements.find(
-                    (element) => element.name === "Header background"
-                  );
-                  if (header) {
-                    useEditorStore.getState().updateElement(header.id, { fill: color });
+        {activeTab === "elements" ? (
+          <>
+            <div className="editor-sidebar-section">
+              <span className="sidebar-label">ADD ELEMENT</span>
+              <div className="editor-tool-grid">
+                <button
+                  onClick={() =>
+                    handleAdd(
+                      newText(
+                        "Text",
+                        "Double-click to edit this text block. Drag side handles to wrap.",
+                        14,
+                        "normal",
+                        document?.width || 1000
+                      )
+                    )
                   }
-                }}
-              >
-                <span style={{ background: color }} />
-                <span>{name}</span>
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="editor-sidebar-section">
-          <span className="sidebar-label">ADD ELEMENT</span>
-          <div className="editor-tool-grid">
-            <button
-              onClick={() =>
-                addElement(
-                  newText(
-                    "Text",
-                    "Double-click to edit this text block. Drag the side handles to adjust wrapping width.",
-                    14,
-                    "normal",
-                    document?.width || 1000
-                  )
-                )
-              }
-            >
-              <Type size={17} /> Text
-            </button>
-            <button
-              onClick={() =>
-                addElement(
-                  newText("Heading", "SECTION HEADING", 18, "bold", document?.width || 1000)
-                )
-              }
-            >
-              <Bold size={16} /> Heading
-            </button>
-            <button onClick={() => imageInput.current?.click()}>
-              <ImagePlus size={17} /> Image
-            </button>
-            <button
-              onClick={() =>
-                addElement({
-                  id: crypto.randomUUID(),
-                  type: "rect",
-                  name: "Card",
-                  x: 120,
-                  y: 160,
-                  width: 180,
-                  height: 110,
-                  rotation: 0,
-                  layer: 0,
-                  visible: true,
-                  locked: false,
-                  fill: "#e9edff",
-                  stroke: "#3458e8",
-                  strokeWidth: 2,
-                  opacity: 1,
-                })
-              }
-            >
-              <RectangleHorizontal size={17} /> Box
-            </button>
-            <button
-              onClick={() =>
-                addElement({
-                  id: crypto.randomUUID(),
-                  type: "circle",
-                  name: "Circle",
-                  x: 150,
-                  y: 180,
-                  width: 110,
-                  height: 110,
-                  rotation: 0,
-                  layer: 0,
-                  visible: true,
-                  locked: false,
-                  fill: "#ddd6fe",
-                  stroke: "#7048db",
-                  strokeWidth: 2,
-                  opacity: 1,
-                })
-              }
-            >
-              <Circle size={17} /> Circle
-            </button>
-            <button
-              onClick={() =>
-                addElement({
-                  id: crypto.randomUUID(),
-                  type: "line",
-                  name: "Line",
-                  x: 100,
-                  y: 200,
-                  width: 180,
-                  height: 0,
-                  rotation: 0,
-                  layer: 0,
-                  visible: true,
-                  locked: false,
-                  fill: "#3458e8",
-                  stroke: "#3458e8",
-                  strokeWidth: 4,
-                  points: [0, 0, 180, 0],
-                })
-              }
-            >
-              <Minus size={17} /> Line
-            </button>
-            <button
-              onClick={() =>
-                addElement({
-                  id: crypto.randomUUID(),
-                  type: "arrow",
-                  name: "Arrow",
-                  x: 100,
-                  y: 230,
-                  width: 180,
-                  height: 0,
-                  rotation: 0,
-                  layer: 0,
-                  visible: true,
-                  locked: false,
-                  fill: "#3458e8",
-                  stroke: "#3458e8",
-                  strokeWidth: 4,
-                  points: [0, 0, 180, 0],
-                })
-              }
-            >
-              <ArrowUp size={17} /> Arrow
-            </button>
-          </div>
-          <input
-            ref={imageInput}
-            className="visually-hidden"
-            type="file"
-            accept="image/*"
-            onChange={(event) => void addImage(event)}
-          />
-        </div>
-
-        <div className="editor-sidebar-section">
-          <span className="sidebar-label">
-            LAYERS <small>{document?.elements.length || 0}</small>
-          </span>
-          <div className="layers-list">
-            {[...(document?.elements || [])]
-              .sort((a, b) => b.layer - a.layer)
-              .map((element) => (
-                <div
-                  key={element.id}
-                  className={`layer-row ${selectedId === element.id ? "selected" : ""}`}
                 >
+                  <Type size={18} /> Text
+                </button>
+                <button
+                  onClick={() =>
+                    handleAdd(
+                      newText("Heading", "SECTION HEADING", 18, "bold", document?.width || 1000)
+                    )
+                  }
+                >
+                  <Bold size={17} /> Heading
+                </button>
+                <button onClick={() => imageInput.current?.click()}>
+                  <ImagePlus size={18} /> Image
+                </button>
+                <button
+                  onClick={() =>
+                    handleAdd({
+                      id: crypto.randomUUID(),
+                      type: "rect",
+                      name: "Card",
+                      x: 120,
+                      y: 160,
+                      width: 200,
+                      height: 120,
+                      rotation: 0,
+                      layer: 0,
+                      visible: true,
+                      locked: false,
+                      fill: "#eef2ff",
+                      stroke: "#3458e8",
+                      strokeWidth: 2,
+                      opacity: 1,
+                    })
+                  }
+                >
+                  <RectangleHorizontal size={18} /> Box
+                </button>
+                <button
+                  onClick={() =>
+                    handleAdd({
+                      id: crypto.randomUUID(),
+                      type: "circle",
+                      name: "Circle",
+                      x: 150,
+                      y: 180,
+                      width: 110,
+                      height: 110,
+                      rotation: 0,
+                      layer: 0,
+                      visible: true,
+                      locked: false,
+                      fill: "#ede9fe",
+                      stroke: "#7048db",
+                      strokeWidth: 2,
+                      opacity: 1,
+                    })
+                  }
+                >
+                  <Circle size={18} /> Circle
+                </button>
+                <button
+                  onClick={() =>
+                    handleAdd({
+                      id: crypto.randomUUID(),
+                      type: "line",
+                      name: "Line",
+                      x: 100,
+                      y: 200,
+                      width: 180,
+                      height: 0,
+                      rotation: 0,
+                      layer: 0,
+                      visible: true,
+                      locked: false,
+                      fill: "#3458e8",
+                      stroke: "#3458e8",
+                      strokeWidth: 4,
+                      points: [0, 0, 180, 0],
+                    })
+                  }
+                >
+                  <Minus size={18} /> Line
+                </button>
+                <button
+                  onClick={() =>
+                    handleAdd({
+                      id: crypto.randomUUID(),
+                      type: "arrow",
+                      name: "Arrow",
+                      x: 100,
+                      y: 230,
+                      width: 180,
+                      height: 0,
+                      rotation: 0,
+                      layer: 0,
+                      visible: true,
+                      locked: false,
+                      fill: "#3458e8",
+                      stroke: "#3458e8",
+                      strokeWidth: 4,
+                      points: [0, 0, 180, 0],
+                    })
+                  }
+                >
+                  <ArrowUp size={18} /> Arrow
+                </button>
+              </div>
+              <input
+                ref={imageInput}
+                className="visually-hidden"
+                type="file"
+                accept="image/*"
+                onChange={(event) => void addImage(event)}
+              />
+            </div>
+
+            <div className="editor-sidebar-section">
+              <span className="sidebar-label">HEADER ACCENT</span>
+              <div className="accent-swatch-grid">
+                {ACCENT_PRESETS.map(([name, color]) => (
                   <button
-                    className="layer-name"
-                    onClick={(event) =>
-                      useEditorStore.getState().select(element.id, event.shiftKey)
+                    key={color}
+                    type="button"
+                    title={name}
+                    className={
+                      document?.accentColor === color
+                        ? "accent-chip active"
+                        : "accent-chip"
                     }
+                    onClick={() => {
+                      updatePoster({ accentColor: color });
+                      const header = document?.elements.find(
+                        (element) => element.name === "Header background"
+                      );
+                      if (header) {
+                        useEditorStore.getState().updateElement(header.id, { fill: color });
+                      }
+                    }}
                   >
-                    <span className="layer-type-dot" />
-                    {element.name}
+                    <span style={{ background: color }} />
+                    <span>{name}</span>
                   </button>
-                  <button
-                    title={element.visible ? "Hide layer" : "Show layer"}
-                    onClick={() =>
-                      useEditorStore
-                        .getState()
-                        .setElementVisibility(element.id, !element.visible)
-                    }
+                ))}
+              </div>
+            </div>
+          </>
+        ) : (
+          <div className="editor-sidebar-section">
+            <span className="sidebar-label">
+              LAYERS <small>{document?.elements.length || 0}</small>
+            </span>
+            <div className="layers-list">
+              {[...(document?.elements || [])]
+                .sort((a, b) => b.layer - a.layer)
+                .map((element) => (
+                  <div
+                    key={element.id}
+                    className={`layer-row ${selectedId === element.id ? "selected" : ""}`}
                   >
-                    {element.visible ? <Eye size={14} /> : <EyeOff size={14} />}
-                  </button>
-                  <button
-                    title={element.locked ? "Unlock layer" : "Lock layer"}
-                    onClick={() =>
-                      useEditorStore
-                        .getState()
-                        .setElementLock(element.id, !element.locked)
-                    }
-                  >
-                    {element.locked ? <Lock size={14} /> : <LockKeyholeOpen size={14} />}
-                  </button>
-                </div>
-              ))}
+                    <button
+                      className="layer-name"
+                      onClick={(event) =>
+                        useEditorStore.getState().select(element.id, event.shiftKey)
+                      }
+                    >
+                      <span className={`layer-type-badge type-${element.type}`}>
+                        {element.type[0].toUpperCase()}
+                      </span>
+                      <span className="layer-name-text">{element.name}</span>
+                    </button>
+                    <button
+                      title={element.visible ? "Hide layer" : "Show layer"}
+                      onClick={() =>
+                        useEditorStore
+                          .getState()
+                          .setElementVisibility(element.id, !element.visible)
+                      }
+                    >
+                      {element.visible ? <Eye size={14} /> : <EyeOff size={14} />}
+                    </button>
+                    <button
+                      title={element.locked ? "Unlock layer" : "Lock layer"}
+                      onClick={() =>
+                        useEditorStore
+                          .getState()
+                          .setElementLock(element.id, !element.locked)
+                      }
+                    >
+                      {element.locked ? <Lock size={14} /> : <LockKeyholeOpen size={14} />}
+                    </button>
+                  </div>
+                ))}
+            </div>
           </div>
-        </div>
+        )}
       </div>
     </aside>
   );
@@ -425,42 +469,40 @@ export function EditorProperties({ onError }: { onError: (message: string) => vo
   if (!element) {
     return (
       <aside className="editor-properties">
-        <div className="properties-empty">
-          <span>
-            <Type size={20} />
-          </span>
-          <strong>Nothing selected</strong>
-          <p>
-            Click any element on the canvas to adjust its position, text, or styling. All edits
-            are logged to Supabase for training data.
-          </p>
+        <div className="editor-panel-title">
+          <strong>Canvas Settings</strong>
+          <small>Tap any element to inspect</small>
         </div>
-        <div className="canvas-settings">
-          <span className="sidebar-label">CANVAS</span>
-          <label className="property-field">
-            <span>Background</span>
-            <input
-              type="color"
-              value={document?.background || "#ffffff"}
-              onChange={(event) =>
-                useEditorStore.getState().updatePoster({ background: event.target.value })
-              }
-            />
-          </label>
-          <label className="property-field stacked-field" style={{ marginTop: 10 }}>
-            <span>Poster title</span>
-            <input
-              style={{ width: "100%" }}
-              value={document?.title || ""}
-              onChange={(event) =>
-                useEditorStore.getState().updatePoster({ title: event.target.value })
-              }
-            />
-          </label>
+        <div className="properties-scroll">
+          <div className="canvas-settings">
+            <span className="sidebar-label">APPEARANCE</span>
+            <label className="property-field">
+              <span>Background</span>
+              <input
+                type="color"
+                value={document?.background || "#ffffff"}
+                onChange={(event) =>
+                  useEditorStore.getState().updatePoster({ background: event.target.value })
+                }
+              />
+            </label>
+            <label className="property-field stacked-field" style={{ marginTop: 12 }}>
+              <span>Poster title</span>
+              <input
+                style={{ width: "100%" }}
+                value={document?.title || ""}
+                onChange={(event) =>
+                  useEditorStore.getState().updatePoster({ title: event.target.value })
+                }
+              />
+            </label>
+          </div>
+
           {document && (
-            <>
-              <label className="property-field stacked-field" style={{ marginTop: 10 }}>
-                <span>Canvas preset</span>
+            <div className="canvas-settings" style={{ borderTop: "1px solid #eff1f5" }}>
+              <span className="sidebar-label">DIMENSIONS</span>
+              <label className="property-field stacked-field">
+                <span>Size preset</span>
                 <select
                   style={{ width: "100%" }}
                   value={matchPresetId(document.width, document.height)}
@@ -483,42 +525,59 @@ export function EditorProperties({ onError }: { onError: (message: string) => vo
                   <option value="custom">Custom ({document.width}×{document.height})</option>
                 </select>
               </label>
-              <div className="property-grid" style={{ marginTop: 10 }}>
+              <div className="property-grid" style={{ marginTop: 12 }}>
                 <label className="property-field">
-                  <span>Width</span>
+                  <span>Width (px)</span>
                   <input
                     type="number"
-                    min={400}
-                    max={4000}
+                    min={1}
+                    max={3999}
+                    step={1}
                     value={document.width}
                     onChange={(event) => {
-                      const w = Math.min(4000, Math.max(400, Number(event.target.value) || 1000));
-                      useEditorStore.getState().updatePoster({
-                        width: w,
-                        orientation: w >= document.height ? "landscape" : "portrait",
-                      });
+                      const w = parseInt(event.target.value, 10);
+                      if (!Number.isNaN(w) && w > 0 && w < 4000) {
+                        useEditorStore.getState().updatePoster({
+                          width: w,
+                          orientation: w >= document.height ? "landscape" : "portrait",
+                        });
+                      }
                     }}
                   />
                 </label>
                 <label className="property-field">
-                  <span>Height</span>
+                  <span>Height (px)</span>
                   <input
                     type="number"
-                    min={400}
-                    max={4000}
+                    min={1}
+                    max={3999}
+                    step={1}
                     value={document.height}
                     onChange={(event) => {
-                      const h = Math.min(4000, Math.max(400, Number(event.target.value) || 700));
-                      useEditorStore.getState().updatePoster({
-                        height: h,
-                        orientation: document.width >= h ? "landscape" : "portrait",
-                      });
+                      const h = parseInt(event.target.value, 10);
+                      if (!Number.isNaN(h) && h > 0 && h < 4000) {
+                        useEditorStore.getState().updatePoster({
+                          height: h,
+                          orientation: document.width >= h ? "landscape" : "portrait",
+                        });
+                      }
                     }}
                   />
                 </label>
               </div>
-            </>
+            </div>
           )}
+
+          <div className="properties-empty compact-empty">
+            <span>
+              <Sliders size={18} />
+            </span>
+            <strong>Tip</strong>
+            <p>
+              Double-click any text box to edit inline, or drag its side handles to reflow wrapped
+              lines.
+            </p>
+          </div>
         </div>
       </aside>
     );
@@ -527,14 +586,33 @@ export function EditorProperties({ onError }: { onError: (message: string) => vo
   return (
     <aside className="editor-properties">
       <div className="editor-panel-title property-title">
-        <div>
-          <strong>Properties</strong>
-          <small>{element.name}</small>
+        <div style={{ minWidth: 0 }}>
+          <strong className="truncate-text">{element.name}</strong>
+          <small>{element.type.toUpperCase()} ELEMENT</small>
         </div>
-        <button title="Delete element" onClick={() => removeElement(element.id)}>
-          <Trash2 size={16} />
-        </button>
+        <div className="quick-action-strip">
+          <button title="Duplicate (Ctrl+D)" onClick={() => duplicateElement(element.id)}>
+            <Copy size={14} />
+          </button>
+          <button title="Bring forward" onClick={() => reorderElement(element.id, "up")}>
+            <ArrowUp size={14} />
+          </button>
+          <button title="Send backward" onClick={() => reorderElement(element.id, "down")}>
+            <ArrowDown size={14} />
+          </button>
+          <button title="Lock layer" onClick={() => setElementLock(element.id, true)}>
+            <Lock size={14} />
+          </button>
+          <button
+            className="danger-icon-btn"
+            title="Delete element"
+            onClick={() => removeElement(element.id)}
+          >
+            <Trash2 size={14} />
+          </button>
+        </div>
       </div>
+
       <div className="properties-scroll">
         {element.type === "text" && (
           <div className="property-group">
@@ -549,6 +627,7 @@ export function EditorProperties({ onError }: { onError: (message: string) => vo
             <label className="property-field stacked-field">
               <span>Font family</span>
               <select
+                style={{ width: "100%" }}
                 value={element.fontFamily || "Arial"}
                 onChange={(event) => change({ fontFamily: event.target.value })}
               >
@@ -565,7 +644,7 @@ export function EditorProperties({ onError }: { onError: (message: string) => vo
                 <input
                   type="number"
                   min={8}
-                  max={96}
+                  max={120}
                   value={Math.round(element.fontSize || 16)}
                   onChange={(event) => change({ fontSize: Number(event.target.value) })}
                 />
@@ -632,14 +711,14 @@ export function EditorProperties({ onError }: { onError: (message: string) => vo
             </div>
             <label className="property-field stacked-field">
               <span>
-                Line spacing <b>{element.lineHeight || 1.2}</b>
+                Line spacing <b>{element.lineHeight || 1.25}</b>
               </span>
               <input
                 type="range"
-                min="0.8"
+                min="0.9"
                 max="2"
-                step="0.1"
-                value={element.lineHeight || 1.2}
+                step="0.05"
+                value={element.lineHeight || 1.25}
                 onChange={(event) => change({ lineHeight: Number(event.target.value) })}
               />
             </label>
@@ -664,6 +743,7 @@ export function EditorProperties({ onError }: { onError: (message: string) => vo
             <label className="property-field stacked-field">
               <span>Image fitting</span>
               <select
+                style={{ width: "100%" }}
                 value={element.imageFit || "contain"}
                 onChange={(event) =>
                   change({ imageFit: event.target.value as "contain" | "cover" })
@@ -814,24 +894,6 @@ export function EditorProperties({ onError }: { onError: (message: string) => vo
             {numberField("Height", "height", 12)}
             {numberField("Rotation", "rotation", -360)}
           </div>
-        </div>
-
-        <div className="property-group">
-          <span className="sidebar-label">LAYER ORDER</span>
-          <div className="layer-order-controls">
-            <button onClick={() => reorderElement(element.id, "up")}>
-              <ArrowUp size={15} /> Forward
-            </button>
-            <button onClick={() => reorderElement(element.id, "down")}>
-              <ArrowDown size={15} /> Backward
-            </button>
-          </div>
-          <button
-            className="duplicate-property"
-            onClick={() => duplicateElement(element.id)}
-          >
-            <Plus size={15} /> Duplicate element
-          </button>
         </div>
       </div>
     </aside>

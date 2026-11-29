@@ -73,8 +73,8 @@ function loadDraftFromStorage(): PosterDraftData {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return structuredClone(DEFAULT_DRAFT);
     const parsed = JSON.parse(raw) as Partial<PosterDraftData>;
-    const width = Math.min(4000, Math.max(400, Number(parsed.canvasWidth) || DEFAULT_DRAFT.canvasWidth));
-    const height = Math.min(4000, Math.max(400, Number(parsed.canvasHeight) || DEFAULT_DRAFT.canvasHeight));
+    const width = Math.min(3999, Math.max(1, Math.round(Number(parsed.canvasWidth) || DEFAULT_DRAFT.canvasWidth)));
+    const height = Math.min(3999, Math.max(1, Math.round(Number(parsed.canvasHeight) || DEFAULT_DRAFT.canvasHeight)));
     const orientation: Orientation = width >= height ? "landscape" : "portrait";
     return {
       title: typeof parsed.title === "string" ? parsed.title : DEFAULT_DRAFT.title,
@@ -93,7 +93,7 @@ function loadDraftFromStorage(): PosterDraftData {
         typeof parsed.accentColor === "string" ? parsed.accentColor : DEFAULT_DRAFT.accentColor,
       background:
         typeof parsed.background === "string" ? parsed.background : DEFAULT_DRAFT.background,
-      engine: parsed.engine === "adaptation" || parsed.engine === "neural" ? parsed.engine : "neural",
+      engine: "neural",
       blocks: Array.isArray(parsed.blocks) ? parsed.blocks : structuredClone(STARTER_BLOCKS),
     };
   } catch {
@@ -179,8 +179,9 @@ export const useDraftStore = create<DraftStoreState>((set, get) => ({
   },
 
   setCustomSize: (width, height) => {
-    const w = Math.min(4000, Math.max(400, Math.round(width) || 1000));
-    const h = Math.min(4000, Math.max(400, Math.round(height) || 700));
+    const w = Math.min(3999, Math.max(1, Math.round(width)));
+    const h = Math.min(3999, Math.max(1, Math.round(height)));
+    if (!Number.isFinite(w) || !Number.isFinite(h)) return;
     get().setField({
       canvasWidth: w,
       canvasHeight: h,
@@ -394,7 +395,7 @@ export const useDraftStore = create<DraftStoreState>((set, get) => ({
       preferredColumns: s.preferredColumns,
       accentColor: s.accentColor,
       background: s.background,
-      engine: s.engine,
+      engine: "neural",
       blocks: s.blocks,
     };
   },

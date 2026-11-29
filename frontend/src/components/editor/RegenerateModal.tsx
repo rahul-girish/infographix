@@ -1,8 +1,6 @@
 import { useState } from "react";
 import {
-  Cpu,
   FileImage,
-  FlaskConical,
   Loader2,
   Plus,
   RefreshCw,
@@ -35,7 +33,6 @@ export function RegenerateModal({
   const canvasWidth = useDraftStore((s) => s.canvasWidth);
   const canvasHeight = useDraftStore((s) => s.canvasHeight);
   const preferredColumns = useDraftStore((s) => s.preferredColumns);
-  const engine = useDraftStore((s) => s.engine);
   const blocks = useDraftStore((s) => s.blocks);
   const setField = useDraftStore((s) => s.setField);
   const selectPreset = useDraftStore((s) => s.selectPreset);
@@ -79,9 +76,9 @@ export function RegenerateModal({
       >
         <div className="modal-header">
           <div>
-            <h2>Modify &amp; Regenerate Layout</h2>
+            <h2>Modify &amp; Regenerate</h2>
             <p>
-              Tweak your poster content, engine, or size and ask the AI model for a fresh layout.
+              Tweak your poster content, columns, or dimensions and generate a fresh layout.
               {syncedAddedCount > 0 && (
                 <span className="sync-pill">
                   +{syncedAddedCount} added canvas element{syncedAddedCount > 1 ? "s" : ""} synced
@@ -124,25 +121,21 @@ export function RegenerateModal({
             </div>
 
             <div className="create-two-col">
-              <div className="create-label">
-                <span>Model engine</span>
-                <div className="pill-toggle-row">
-                  <button
-                    type="button"
-                    className={engine === "neural" ? "pill-toggle active" : "pill-toggle"}
-                    onClick={() => setField({ engine: "neural" })}
-                  >
-                    <Cpu size={13} /> Neural + Refiner
-                  </button>
-                  <button
-                    type="button"
-                    className={engine === "adaptation" ? "pill-toggle active" : "pill-toggle"}
-                    onClick={() => setField({ engine: "adaptation" })}
-                  >
-                    <FlaskConical size={13} /> Retrieval + HiGHS
-                  </button>
-                </div>
-              </div>
+              <label className="create-label">
+                <span>Poster size preset</span>
+                <select
+                  className="modal-select"
+                  value={presetId}
+                  onChange={(e) => selectPreset(e.target.value)}
+                >
+                  {POSTER_SIZE_PRESETS.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.label} ({p.width}×{p.height})
+                    </option>
+                  ))}
+                  <option value="custom">Custom size…</option>
+                </select>
+              </label>
 
               <div className="create-label">
                 <span>Columns</span>
@@ -163,43 +156,37 @@ export function RegenerateModal({
 
             <div className="create-two-col">
               <label className="create-label">
-                <span>Poster size preset</span>
-                <select
-                  className="modal-select"
-                  value={presetId}
-                  onChange={(e) => selectPreset(e.target.value)}
-                >
-                  {POSTER_SIZE_PRESETS.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.label} ({p.width}×{p.height})
-                    </option>
-                  ))}
-                  <option value="custom">Custom size…</option>
-                </select>
+                <span>Width (px, 1–3999)</span>
+                <input
+                  type="number"
+                  min={1}
+                  max={3999}
+                  step={1}
+                  value={canvasWidth}
+                  onChange={(e) => {
+                    const val = parseInt(e.target.value, 10);
+                    if (!Number.isNaN(val) && val > 0 && val < 4000) {
+                      setCustomSize(val, canvasHeight);
+                    }
+                  }}
+                />
               </label>
-
-              <div className="create-two-col">
-                <label className="create-label">
-                  <span>Width (px)</span>
-                  <input
-                    type="number"
-                    min={400}
-                    max={4000}
-                    value={canvasWidth}
-                    onChange={(e) => setCustomSize(Number(e.target.value), canvasHeight)}
-                  />
-                </label>
-                <label className="create-label">
-                  <span>Height (px)</span>
-                  <input
-                    type="number"
-                    min={400}
-                    max={4000}
-                    value={canvasHeight}
-                    onChange={(e) => setCustomSize(canvasWidth, Number(e.target.value))}
-                  />
-                </label>
-              </div>
+              <label className="create-label">
+                <span>Height (px, 1–3999)</span>
+                <input
+                  type="number"
+                  min={1}
+                  max={3999}
+                  step={1}
+                  value={canvasHeight}
+                  onChange={(e) => {
+                    const val = parseInt(e.target.value, 10);
+                    if (!Number.isNaN(val) && val > 0 && val < 4000) {
+                      setCustomSize(canvasWidth, val);
+                    }
+                  }}
+                />
+              </label>
             </div>
 
             <div className="modal-blocks-header">

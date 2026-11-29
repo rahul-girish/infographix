@@ -4,15 +4,14 @@ import {
   ArrowDown,
   ArrowUp,
   CheckCircle2,
-  Cpu,
   Database,
   Download,
   FileImage,
   FileText,
-  FlaskConical,
   List,
   Loader2,
   Maximize2,
+  Palette,
   Plus,
   RotateCcw,
   Sparkles,
@@ -54,7 +53,6 @@ export default function CreatePosterPage() {
   const orientation = useDraftStore((s) => s.orientation);
   const preferredColumns = useDraftStore((s) => s.preferredColumns);
   const accentColor = useDraftStore((s) => s.accentColor);
-  const engine = useDraftStore((s) => s.engine);
   const blocks = useDraftStore((s) => s.blocks);
 
   const setField = useDraftStore((s) => s.setField);
@@ -253,7 +251,7 @@ export default function CreatePosterPage() {
                 <span className="size-preset-thumb custom-thumb">W×H</span>
                 <span className="size-preset-copy">
                   <strong>Custom Size</strong>
-                  <small>400 – 4000 px</small>
+                  <small>1 – 3999 px</small>
                 </span>
               </button>
             </div>
@@ -263,22 +261,32 @@ export default function CreatePosterPage() {
                 <span>Width (px)</span>
                 <input
                   type="number"
-                  min={400}
-                  max={4000}
-                  step={10}
+                  min={1}
+                  max={3999}
+                  step={1}
                   value={canvasWidth}
-                  onChange={(e) => setCustomSize(Number(e.target.value), canvasHeight)}
+                  onChange={(e) => {
+                    const val = parseInt(e.target.value, 10);
+                    if (!Number.isNaN(val) && val > 0 && val < 4000) {
+                      setCustomSize(val, canvasHeight);
+                    }
+                  }}
                 />
               </label>
               <label className="create-label">
                 <span>Height (px)</span>
                 <input
                   type="number"
-                  min={400}
-                  max={4000}
-                  step={10}
+                  min={1}
+                  max={3999}
+                  step={1}
                   value={canvasHeight}
-                  onChange={(e) => setCustomSize(canvasWidth, Number(e.target.value))}
+                  onChange={(e) => {
+                    const val = parseInt(e.target.value, 10);
+                    if (!Number.isNaN(val) && val > 0 && val < 4000) {
+                      setCustomSize(canvasWidth, val);
+                    }
+                  }}
                 />
               </label>
               <button
@@ -295,45 +303,15 @@ export default function CreatePosterPage() {
           <section className="config-block">
             <div className="config-block-heading">
               <span className="config-icon">
-                <Cpu size={18} />
+                <Palette size={18} />
               </span>
               <div>
-                <h2>Layout engine &amp; style</h2>
-                <p>Select your AI layout engine, column preference, and header accent color.</p>
+                <h2>Layout &amp; style</h2>
+                <p>Choose column count and header accent color.</p>
               </div>
             </div>
 
-            <div className="engine-card-grid">
-              <button
-                type="button"
-                className={`engine-card ${engine === "neural" ? "active" : ""}`}
-                onClick={() => setField({ engine: "neural" })}
-              >
-                <span className="engine-card-icon">
-                  <Cpu size={16} />
-                </span>
-                <div>
-                  <strong>Neural Layout + Grid Refiner</strong>
-                  <small>Fast anchor-conditioned model with 0-overlap column refinement.</small>
-                </div>
-              </button>
-
-              <button
-                type="button"
-                className={`engine-card ${engine === "adaptation" ? "active" : ""}`}
-                onClick={() => setField({ engine: "adaptation" })}
-              >
-                <span className="engine-card-icon">
-                  <FlaskConical size={16} />
-                </span>
-                <div>
-                  <strong>Retrieval + HiGHS LP Solver</strong>
-                  <small>Template adaptation solved via exact linear programming.</small>
-                </div>
-              </button>
-            </div>
-
-            <div className="create-two-col" style={{ marginTop: 16 }}>
+            <div className="create-two-col">
               <div className="create-label">
                 <span>Preferred columns</span>
                 <div className="pill-toggle-row">

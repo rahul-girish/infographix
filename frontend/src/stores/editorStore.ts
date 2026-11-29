@@ -265,7 +265,7 @@ export const useEditorStore = create<EditorState>((set, get) => ({
       redoStack: [],
     }));
   },
-  setZoom: (zoom) => set({ zoom: Math.min(1.2, Math.max(0.05, zoom)) }),
+  setZoom: (zoom) => set({ zoom: Math.min(2.5, Math.max(0.15, Math.round(zoom * 100) / 100)) }),
   toggleGrid: () => set((state) => ({ showGrid: !state.showGrid })),
   toggleSnap: () => set((state) => ({ snapToGrid: !state.snapToGrid })),
   undo: () => {

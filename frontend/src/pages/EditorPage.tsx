@@ -6,14 +6,17 @@ import {
   Download,
   FileDown,
   Grid2X2,
+  Layers,
   Loader2,
   Minus,
   Plus,
   Redo2,
   RefreshCw,
   Save,
+  Sliders,
   Star,
   Undo2,
+  X,
 } from "lucide-react";
 import { EditorProperties, EditorSidebar } from "../components/editor/EditorPanels";
 import PosterCanvas from "../components/editor/PosterCanvas";
@@ -22,6 +25,8 @@ import { postersService } from "../services/posters";
 import { useDraftStore } from "../stores/draftStore";
 import { useEditorStore } from "../stores/editorStore";
 import type { GenerationRun, PosterElement } from "../types";
+
+type MobileDrawerTab = null | "add" | "layers" | "inspect";
 
 export default function EditorPage() {
   const { runId = "" } = useParams();
@@ -48,12 +53,13 @@ export default function EditorPage() {
     Boolean(runId && (useEditorStore.getState().run?.id !== runId || !useEditorStore.getState().document))
   );
   const [error, setError] = useState("");
-  const [saveLabel, setSaveLabel] = useState("Synced to Supabase");
+  const [saveLabel, setSaveLabel] = useState("Synced");
   const [exportingPdf, setExportingPdf] = useState(false);
   const [regenOpen, setRegenOpen] = useState(false);
   const [syncedAddedCount, setSyncedAddedCount] = useState(0);
+  const [mobileDrawer, setMobileDrawer] = useState<MobileDrawerTab>(null);
 
-  const canvasAreaRef = useRef<HTMLDivElement>(null);
+  const canvasViewportRef = useRef<HTMLDivElement>(null);
   const copyBuffer = useRef<PosterElement | null>(null);
   const loadedRunId = useRef(
     runId && useEditorStore.getState().run?.id === runId && useEditorStore.getState().document
@@ -94,11 +100,11 @@ export default function EditorPage() {
   const saveEdits = useCallback(async () => {
     if (!document || !runId || loadedRunId.current !== runId) return;
     try {
-      setSaveLabel("Logging edits…");
+      setSaveLabel("Saving…");
       const updated = await postersService.updateRun(runId, { editedLayout: document });
       setRunMeta(updated);
       lastSavedDocument.current = JSON.stringify(document);
-      setSaveLabel("Edits saved to Supabase");
+      setSaveLabel("Saved");
     } catch (saveError) {
       setSaveLabel("Save failed");
       setError(saveError instanceof Error ? saveError.message : "Could not save edits.");
@@ -108,7 +114,7 @@ export default function EditorPage() {
   useEffect(() => {
     if (loading || !document || !runId || loadedRunId.current !== runId) return;
     if (JSON.stringify(document) === lastSavedDocument.current) return;
-    setSaveLabel("Unsaved edits");
+    setSaveLabel("Unsaved");
     const timeout = window.setTimeout(() => {
       void saveEdits();
     }, 800);
@@ -171,11 +177,15 @@ export default function EditorPage() {
   }, [document, selectedId]);
 
   const fitToScreen = useCallback(() => {
-    if (!document || !canvasAreaRef.current) return;
-    const { clientWidth, clientHeight } = canvasAreaRef.current;
-    setZoom(
-      Math.min(1.1, (clientWidth - 48) / document.width, (clientHeight - 115) / document.height)
+    if (!document || !canvasViewportRef.current) return;
+    const { clientWidth, clientHeight } = canvasViewportRef.current;
+    const pad = window.innerWidth <= 900 ? 24 : 56;
+    const fitZoom = Math.min(
+      1.1,
+      Math.max(0.2, (clientWidth - pad) / document.width),
+      Math.max(0.2, (clientHeight - pad) / document.height)
     );
+    setZoom(fitZoom);
   }, [document, setZoom]);
 
   useEffect(() => {
@@ -201,6 +211,7 @@ export default function EditorPage() {
     } else {
       setSyncedAddedCount(0);
     }
+    setMobileDrawer(null);
     setRegenOpen(true);
   }
 
@@ -209,7 +220,7 @@ export default function EditorPage() {
     loadedRunId.current = newRun.id;
     lastSavedDocument.current = JSON.stringify(newRun.poster);
     didFitForRun.current = "";
-    setSaveLabel("Synced to Supabase");
+    setSaveLabel("Synced");
     navigate(`/editor/${newRun.id}`, { replace: true });
   }
 
@@ -269,8 +280,9 @@ export default function EditorPage() {
     }
   }
 
-  const qualityScore = run?.generationMetrics?.composite_quality_score;
-  const latencyMs = run?.generationMetrics?.latency_ms;
+  const toggleMobileDrawer = (tab: Exclude<MobileDrawerTab, null>) => {
+    setMobileDrawer((prev) => (prev === tab ? null : tab));
+  };
 
   return (
     <div className="editor-page">
@@ -278,7 +290,7 @@ export default function EditorPage() {
         <button
           className="editor-back"
           onClick={handleBackToInputs}
-          title="Back to poster inputs (syncs canvas edits & added elements)"
+          title="Back to poster inputs (syncs edits & added elements)"
           aria-label="Back to poster input"
         >
           <ArrowLeft size={16} />
@@ -295,98 +307,106 @@ export default function EditorPage() {
           />
         </div>
 
-        {run && (
-          <div className="mlops-run-pill" title="Inference provenance">
-            <span>{run.engine}</span>
-            {run.retrievedTemplateId && <span>tmpl #{run.retrievedTemplateId}</span>}
-            {typeof qualityScore === "number" && <span>score {qualityScore}</span>}
-            {typeof latencyMs === "number" && <span>{latencyMs}ms</span>}
-          </div>
-        )}
-
         <span className={`save-state ${saveLabel === "Save failed" ? "save-error" : ""}`}>
           <span />
           {saveLabel}
         </span>
 
         <div className="editor-top-actions">
-          <button title="Undo (Ctrl+Z)" onClick={undo} disabled={!undoStack.length}>
-            <Undo2 size={17} />
+          <button
+            className="icon-tool-btn"
+            title="Undo (Ctrl+Z)"
+            onClick={undo}
+            disabled={!undoStack.length}
+          >
+            <Undo2 size={16} />
           </button>
-          <button title="Redo (Ctrl+Y)" onClick={redo} disabled={!redoStack.length}>
-            <Redo2 size={17} />
+          <button
+            className="icon-tool-btn"
+            title="Redo (Ctrl+Y)"
+            onClick={redo}
+            disabled={!redoStack.length}
+          >
+            <Redo2 size={16} />
           </button>
           <button
             className="preview-button regen-button"
             onClick={handleOpenRegenerate}
-            title="Modify content, size, or engine and regenerate layout"
+            title="Modify content or size and regenerate layout"
           >
-            <RefreshCw size={14} /> Regenerate
+            <RefreshCw size={14} /> <span className="btn-label">Regenerate</span>
           </button>
           {runId && (
             <button
-              className="preview-button"
+              className="preview-button desktop-only-btn"
               onClick={() => void saveEdits()}
-              title="Save edits to Supabase training dataset"
+              title="Save edits"
             >
-              <Save size={14} /> Save
+              <Save size={14} /> <span className="btn-label">Save</span>
             </button>
           )}
-          <button className="preview-button" onClick={() => void handleDownloadPng()}>
-            <Download size={14} /> PNG
+          <button
+            className="preview-button"
+            onClick={() => void handleDownloadPng()}
+            title="Download PNG"
+          >
+            <Download size={14} /> <span className="btn-label">PNG</span>
           </button>
           <button
             className="editor-save-button"
             onClick={() => void handleDownloadPdf()}
             disabled={exportingPdf}
+            title="Download PDF"
           >
-            {exportingPdf ? <Loader2 size={14} className="spin" /> : <FileDown size={14} />} PDF
+            {exportingPdf ? <Loader2 size={14} className="spin" /> : <FileDown size={14} />}{" "}
+            <span className="btn-label">PDF</span>
           </button>
         </div>
       </header>
 
       <div className="editor-toolbar">
         <div className="toolbar-left">
-          <span className="tool-mode">EDITOR</span>
-          <span className="toolbar-separator" />
           <button
             className={showGrid ? "toolbar-option active" : "toolbar-option"}
             onClick={() => useEditorStore.getState().toggleGrid()}
           >
-            <Grid2X2 size={14} /> Grid
+            <Grid2X2 size={14} /> <span>Grid</span>
           </button>
           <button
             className={snapToGrid ? "toolbar-option active" : "toolbar-option"}
             onClick={() => useEditorStore.getState().toggleSnap()}
           >
-            <span className="snap-icon">⌗</span> Snap
+            <span className="snap-icon">⌗</span> <span>Snap</span>
           </button>
+          {document && (
+            <span className="canvas-dim-badge">
+              {document.width}×{document.height}
+            </span>
+          )}
           {runId && (
-            <>
+            <div className="rating-strip desktop-only-flex" title="Rate layout quality">
               <span className="toolbar-separator" />
-              <div className="rating-strip" title="Rate generated layout for MLOps dataset">
-                <span>Layout rating:</span>
-                {[1, 2, 3, 4, 5].map((star) => (
-                  <button
-                    key={star}
-                    type="button"
-                    className={(run?.feedbackRating || 0) >= star ? "star-btn active" : "star-btn"}
-                    onClick={() => void handleRate(star)}
-                  >
-                    <Star size={14} />
-                  </button>
-                ))}
-              </div>
-            </>
+              <span>Rate:</span>
+              {[1, 2, 3, 4, 5].map((star) => (
+                <button
+                  key={star}
+                  type="button"
+                  className={(run?.feedbackRating || 0) >= star ? "star-btn active" : "star-btn"}
+                  onClick={() => void handleRate(star)}
+                >
+                  <Star size={14} />
+                </button>
+              ))}
+            </div>
           )}
         </div>
 
         <div className="toolbar-zoom">
-          <button title="Zoom out" onClick={() => setZoom(zoom - 0.1)}>
+          <button title="Zoom out" onClick={() => setZoom(zoom - 0.15)}>
             <Minus size={14} />
           </button>
           <span>{Math.round(zoom * 100)}%</span>
-          <button title="Zoom in" onClick={() => setZoom(zoom + 0.1)}>
+          <button title="Zoom in" onClick={() => setZoom(zoom + 0.15)}>
             <Plus size={14} />
           </button>
           <button className="fit-button" onClick={fitToScreen}>
@@ -403,24 +423,14 @@ export default function EditorPage() {
       )}
 
       <div className="editor-workspace">
-        <EditorSidebar onError={setError} />
-        <main className="editor-canvas-area" ref={canvasAreaRef}>
-          <div className="canvas-area-heading">
-            <div>
-              <strong>Poster canvas</strong>
-              <small>
-                {document
-                  ? `${document.width} × ${document.height} px · ${document.orientation}`
-                  : "Loading poster"}
-              </small>
-            </div>
-            <span className="canvas-hint">
-              Double-click text to edit · Drag handles to reflow · Ctrl+Scroll to zoom
-            </span>
-          </div>
-          <div className="canvas-viewport">
+        <div className="desktop-panel-slot">
+          <EditorSidebar onError={setError} />
+        </div>
+
+        <main className="editor-canvas-area">
+          <div className="canvas-viewport" ref={canvasViewportRef}>
             {loading ? (
-              <div className="loading-state">Loading poster run…</div>
+              <div className="loading-state">Loading poster…</div>
             ) : document ? (
               <PosterCanvas />
             ) : (
@@ -432,15 +442,95 @@ export default function EditorPage() {
               </div>
             )}
           </div>
-          <div className="canvas-footer">
+          <div className="canvas-footer desktop-only-flex">
             <span>
               <span className="canvas-ready-dot" /> <Check size={13} /> {saveLabel}
             </span>
-            <span>Edits are recorded against the raw AI layout for model retraining</span>
+            <span>Double-click text to edit · Drag handles to wrap · Ctrl+Scroll to zoom</span>
           </div>
         </main>
-        <EditorProperties onError={setError} />
+
+        <div className="desktop-panel-slot">
+          <EditorProperties onError={setError} />
+        </div>
       </div>
+
+      {/* Mobile Bottom Sheet Drawer */}
+      {mobileDrawer && (
+        <div className="mobile-sheet-backdrop" onClick={() => setMobileDrawer(null)}>
+          <div className="mobile-sheet" onClick={(e) => e.stopPropagation()}>
+            <div className="mobile-sheet-header">
+              <span className="mobile-sheet-handle" />
+              <div className="mobile-sheet-title-row">
+                <strong>
+                  {mobileDrawer === "add"
+                    ? "Add Elements"
+                    : mobileDrawer === "layers"
+                    ? "Layers"
+                    : selectedId
+                    ? "Edit Selected Element"
+                    : "Canvas Settings"}
+                </strong>
+                <button
+                  type="button"
+                  className="icon-close-btn"
+                  onClick={() => setMobileDrawer(null)}
+                  aria-label="Close panel"
+                >
+                  <X size={16} />
+                </button>
+              </div>
+            </div>
+            <div className="mobile-sheet-body">
+              {mobileDrawer === "add" && (
+                <EditorSidebar
+                  key="mobile-add"
+                  initialTab="elements"
+                  onError={setError}
+                  onElementAdded={() => setMobileDrawer("inspect")}
+                />
+              )}
+              {mobileDrawer === "layers" && (
+                <EditorSidebar key="mobile-layers" initialTab="layers" onError={setError} />
+              )}
+              {mobileDrawer === "inspect" && <EditorProperties onError={setError} />}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Mobile Bottom Navigation Bar */}
+      <nav className="mobile-bottom-nav" aria-label="Editor tools">
+        <button
+          type="button"
+          className={mobileDrawer === "add" ? "mobile-nav-btn active" : "mobile-nav-btn"}
+          onClick={() => toggleMobileDrawer("add")}
+        >
+          <Plus size={18} />
+          <span>Add</span>
+        </button>
+        <button
+          type="button"
+          className={mobileDrawer === "layers" ? "mobile-nav-btn active" : "mobile-nav-btn"}
+          onClick={() => toggleMobileDrawer("layers")}
+        >
+          <Layers size={18} />
+          <span>Layers</span>
+        </button>
+        <button
+          type="button"
+          className={mobileDrawer === "inspect" ? "mobile-nav-btn active" : "mobile-nav-btn"}
+          onClick={() => toggleMobileDrawer("inspect")}
+        >
+          <Sliders size={18} />
+          <span>Inspect</span>
+          {selectedId && <i className="nav-selection-dot" />}
+        </button>
+        <button type="button" className="mobile-nav-btn" onClick={handleOpenRegenerate}>
+          <RefreshCw size={18} />
+          <span>Regen</span>
+        </button>
+      </nav>
 
       <RegenerateModal
         open={regenOpen}
