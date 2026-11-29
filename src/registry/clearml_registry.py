@@ -687,7 +687,7 @@ def set_model_lifecycle_status(
 
     client = APIClient()
     client.models.edit(model=resolved_id, tags=new_tags)
-    model_obj.set_metadata("lifecycle_status", target_status, value_type="str")
+    model_obj.set_metadata("lifecycle_status", target_status, v_type="str")
     return {
         "model_id": resolved_id,
         "lifecycle_status": target_status,
