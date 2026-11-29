@@ -1,8 +1,14 @@
 import { useRef, type ChangeEvent } from "react";
 import {
   AlignCenter,
+  AlignHorizontalJustifyCenter,
+  AlignHorizontalJustifyEnd,
+  AlignHorizontalJustifyStart,
   AlignLeft,
   AlignRight,
+  AlignVerticalJustifyCenter,
+  AlignVerticalJustifyEnd,
+  AlignVerticalJustifyStart,
   ArrowDown,
   ArrowUp,
   Bold,
@@ -22,6 +28,7 @@ import {
   Type,
   Underline,
 } from "lucide-react";
+import { matchPresetId, POSTER_SIZE_PRESETS } from "../../constants/posterPresets";
 import { assetsService } from "../../services/assets";
 import { useEditorStore } from "../../stores/editorStore";
 import type { PosterElement } from "../../types";
@@ -30,27 +37,28 @@ function newText(
   name: string,
   text: string,
   fontSize: number,
-  weight: "normal" | "bold" = "normal"
+  weight: "normal" | "bold" = "normal",
+  canvasWidth = 1000
 ): PosterElement {
   return {
     id: crypto.randomUUID(),
     type: "text",
     name,
     text,
-    x: 90,
+    x: Math.round(canvasWidth * 0.08),
     y: 180,
-    width: 320,
-    height: fontSize * 2.5,
+    width: Math.max(240, Math.round(canvasWidth * 0.34)),
+    height: Math.round(fontSize * 3),
     rotation: 0,
     layer: 0,
     visible: true,
     locked: false,
-    fill: "#26334b",
+    fill: "#1e293b",
     fontFamily: "Arial",
     fontSize,
     fontWeight: weight,
     align: "left",
-    lineHeight: 1.3,
+    lineHeight: 1.35,
   };
 }
 
@@ -136,11 +144,27 @@ export function EditorSidebar({ onError }: { onError: (message: string) => void 
         <div className="editor-sidebar-section">
           <span className="sidebar-label">ADD ELEMENT</span>
           <div className="editor-tool-grid">
-            <button onClick={() => addElement(newText("Text", "Add your text", 14))}>
+            <button
+              onClick={() =>
+                addElement(
+                  newText(
+                    "Text",
+                    "Double-click to edit this text block. Drag the side handles to adjust wrapping width.",
+                    14,
+                    "normal",
+                    document?.width || 1000
+                  )
+                )
+              }
+            >
               <Type size={17} /> Text
             </button>
             <button
-              onClick={() => addElement(newText("Heading", "SECTION HEADING", 18, "bold"))}
+              onClick={() =>
+                addElement(
+                  newText("Heading", "SECTION HEADING", 18, "bold", document?.width || 1000)
+                )
+              }
             >
               <Bold size={16} /> Heading
             </button>
@@ -423,15 +447,78 @@ export function EditorProperties({ onError }: { onError: (message: string) => vo
               }
             />
           </label>
-          <label className="property-field" style={{ marginTop: 10 }}>
+          <label className="property-field stacked-field" style={{ marginTop: 10 }}>
             <span>Poster title</span>
             <input
+              style={{ width: "100%" }}
               value={document?.title || ""}
               onChange={(event) =>
                 useEditorStore.getState().updatePoster({ title: event.target.value })
               }
             />
           </label>
+          {document && (
+            <>
+              <label className="property-field stacked-field" style={{ marginTop: 10 }}>
+                <span>Canvas preset</span>
+                <select
+                  style={{ width: "100%" }}
+                  value={matchPresetId(document.width, document.height)}
+                  onChange={(event) => {
+                    const preset = POSTER_SIZE_PRESETS.find((p) => p.id === event.target.value);
+                    if (preset) {
+                      useEditorStore.getState().updatePoster({
+                        width: preset.width,
+                        height: preset.height,
+                        orientation: preset.orientation,
+                      });
+                    }
+                  }}
+                >
+                  {POSTER_SIZE_PRESETS.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.label} ({p.width}×{p.height})
+                    </option>
+                  ))}
+                  <option value="custom">Custom ({document.width}×{document.height})</option>
+                </select>
+              </label>
+              <div className="property-grid" style={{ marginTop: 10 }}>
+                <label className="property-field">
+                  <span>Width</span>
+                  <input
+                    type="number"
+                    min={400}
+                    max={4000}
+                    value={document.width}
+                    onChange={(event) => {
+                      const w = Math.min(4000, Math.max(400, Number(event.target.value) || 1000));
+                      useEditorStore.getState().updatePoster({
+                        width: w,
+                        orientation: w >= document.height ? "landscape" : "portrait",
+                      });
+                    }}
+                  />
+                </label>
+                <label className="property-field">
+                  <span>Height</span>
+                  <input
+                    type="number"
+                    min={400}
+                    max={4000}
+                    value={document.height}
+                    onChange={(event) => {
+                      const h = Math.min(4000, Math.max(400, Number(event.target.value) || 700));
+                      useEditorStore.getState().updatePoster({
+                        height: h,
+                        orientation: document.width >= h ? "landscape" : "portrait",
+                      });
+                    }}
+                  />
+                </label>
+              </div>
+            </>
+          )}
         </div>
       </aside>
     );
@@ -672,6 +759,51 @@ export function EditorProperties({ onError }: { onError: (message: string) => vo
             </label>
           </div>
         )}
+
+        <div className="property-group">
+          <span className="sidebar-label">ALIGN TO CANVAS</span>
+          <div className="property-format-row">
+            <button title="Align left edge" onClick={() => change({ x: 24 })}>
+              <AlignHorizontalJustifyStart size={15} />
+            </button>
+            <button
+              title="Center horizontally"
+              onClick={() =>
+                change({ x: Math.round(((document?.width || 1000) - element.width) / 2) })
+              }
+            >
+              <AlignHorizontalJustifyCenter size={15} />
+            </button>
+            <button
+              title="Align right edge"
+              onClick={() =>
+                change({ x: Math.round((document?.width || 1000) - element.width - 24) })
+              }
+            >
+              <AlignHorizontalJustifyEnd size={15} />
+            </button>
+            <span className="format-divider" />
+            <button title="Align top edge" onClick={() => change({ y: 24 })}>
+              <AlignVerticalJustifyStart size={15} />
+            </button>
+            <button
+              title="Center vertically"
+              onClick={() =>
+                change({ y: Math.round(((document?.height || 700) - element.height) / 2) })
+              }
+            >
+              <AlignVerticalJustifyCenter size={15} />
+            </button>
+            <button
+              title="Align bottom edge"
+              onClick={() =>
+                change({ y: Math.round((document?.height || 700) - element.height - 24) })
+              }
+            >
+              <AlignVerticalJustifyEnd size={15} />
+            </button>
+          </div>
+        </div>
 
         <div className="property-group">
           <span className="sidebar-label">POSITION &amp; SIZE</span>

@@ -3,72 +3,70 @@ import { useNavigate } from "react-router-dom";
 import {
   ArrowDown,
   ArrowUp,
+  CheckCircle2,
   Cpu,
   Database,
   Download,
   FileImage,
   FileText,
   FlaskConical,
+  List,
   Loader2,
+  Maximize2,
   Plus,
+  RotateCcw,
   Sparkles,
   Table2,
   Trash2,
+  X,
 } from "lucide-react";
+import { POSTER_SIZE_PRESETS } from "../constants/posterPresets";
 import { assetsService } from "../services/assets";
 import { postersService } from "../services/posters";
+import { useDraftStore } from "../stores/draftStore";
 import { useEditorStore } from "../stores/editorStore";
-import type {
-  ContentBlockInput,
-  EngineType,
-  GenerationRunSummary,
-  Orientation,
-} from "../types";
+import type { GenerationRunSummary } from "../types";
 
-const STARTER_BLOCKS: ContentBlockInput[] = [
-  {
-    id: "intro",
-    type: "section",
-    heading: "1. Introduction",
-    text: "State the research motivation, problem gap, and core contribution concisely for conference attendees.",
-  },
-  {
-    id: "methods",
-    type: "section",
-    heading: "2. Methodology",
-    text: "Describe your model architecture, dataset pipeline, and optimization strategy in clear steps.",
-  },
-  {
-    id: "fig_main",
-    type: "figure",
-    heading: "Architecture / Primary Result",
-    aspectRatio: 1.45,
-    caption: "Figure 1: System pipeline and layout quality comparison.",
-  },
-  {
-    id: "results",
-    type: "section",
-    heading: "3. Key Findings & Conclusion",
-    text: "Summarize quantitative improvements, failure modes, and main takeaways.",
-  },
+const ACCENT_COLORS = [
+  { name: "Indigo", hex: "#3458e8" },
+  { name: "Violet", hex: "#7048db" },
+  { name: "Teal", hex: "#087f9b" },
+  { name: "Emerald", hex: "#14866d" },
+  { name: "Crimson", hex: "#be123c" },
+  { name: "Slate", hex: "#334155" },
 ];
 
-const ACCENT_COLORS = ["#3458e8", "#7048db", "#087f9b", "#14866d", "#334155"];
+function countWords(text?: string): number {
+  if (!text || !text.trim()) return 0;
+  return text.trim().split(/\s+/).length;
+}
 
 export default function CreatePosterPage() {
   const navigate = useNavigate();
   const setRun = useEditorStore((state) => state.setRun);
 
-  const [title, setTitle] = useState(
-    "Constraint-Aware Layout Synthesis for Scientific Posters"
-  );
-  const [authors, setAuthors] = useState("Elena Rostova, Marcus Vance");
-  const [affiliations, setAffiliations] = useState("Infographix Research Lab");
-  const [orientation, setOrientation] = useState<Orientation>("landscape");
-  const [preferredColumns, setPreferredColumns] = useState<number | null>(null);
-  const [accentColor, setAccentColor] = useState("#3458e8");
-  const [engine, setEngine] = useState<EngineType>("adaptation");
-  const [blocks, setBlocks] = useState<ContentBlockInput[]>(STARTER_BLOCKS);
+  const title = useDraftStore((s) => s.title);
+  const authors = useDraftStore((s) => s.authors);
+  const affiliations = useDraftStore((s) => s.affiliations);
+  const presetId = useDraftStore((s) => s.presetId);
+  const canvasWidth = useDraftStore((s) => s.canvasWidth);
+  const canvasHeight = useDraftStore((s) => s.canvasHeight);
+  const orientation = useDraftStore((s) => s.orientation);
+  const preferredColumns = useDraftStore((s) => s.preferredColumns);
+  const accentColor = useDraftStore((s) => s.accentColor);
+  const engine = useDraftStore((s) => s.engine);
+  const blocks = useDraftStore((s) => s.blocks);
+
+  const setField = useDraftStore((s) => s.setField);
+  const selectPreset = useDraftStore((s) => s.selectPreset);
+  const setCustomSize = useDraftStore((s) => s.setCustomSize);
+  const updateBlock = useDraftStore((s) => s.updateBlock);
+  const addBlock = useDraftStore((s) => s.addBlock);
+  const moveBlock = useDraftStore((s) => s.moveBlock);
+  const removeBlock = useDraftStore((s) => s.removeBlock);
+  const resetToStarter = useDraftStore((s) => s.resetToStarter);
+  const clearDraft = useDraftStore((s) => s.clearDraft);
+  const toGenerateRequest = useDraftStore((s) => s.toGenerateRequest);
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
@@ -82,62 +80,6 @@ export default function CreatePosterPage() {
         /* ignore if backend isn't reachable yet */
       });
   }, []);
-
-  function updateBlock(id: string, patch: Partial<ContentBlockInput>) {
-    setBlocks((prev) => prev.map((b) => (b.id === id ? { ...b, ...patch } : b)));
-  }
-
-  function addBlock(type: ContentBlockInput["type"]) {
-    const id = `${type}_${crypto.randomUUID().slice(0, 6)}`;
-    if (type === "figure") {
-      setBlocks((prev) => [
-        ...prev,
-        {
-          id,
-          type: "figure",
-          heading: "Figure",
-          aspectRatio: 1.33,
-          caption: "Figure caption",
-        },
-      ]);
-    } else if (type === "table") {
-      setBlocks((prev) => [
-        ...prev,
-        {
-          id,
-          type: "table",
-          heading: "Quantitative Results Table",
-          tableRows: 4,
-          tableCols: 3,
-          caption: "Table 1: Benchmark metrics.",
-        },
-      ]);
-    } else {
-      setBlocks((prev) => [
-        ...prev,
-        {
-          id,
-          type,
-          heading: type === "list" ? "Key Highlights" : "New Section",
-          text: "",
-        },
-      ]);
-    }
-  }
-
-  function moveBlock(index: number, delta: -1 | 1) {
-    const target = index + delta;
-    if (target < 0 || target >= blocks.length) return;
-    setBlocks((prev) => {
-      const next = [...prev];
-      [next[index], next[target]] = [next[target], next[index]];
-      return next;
-    });
-  }
-
-  function removeBlock(id: string) {
-    setBlocks((prev) => prev.filter((b) => b.id !== id));
-  }
 
   async function handleFigureImage(blockId: string, event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
@@ -165,17 +107,7 @@ export default function CreatePosterPage() {
     setError("");
     setSubmitting(true);
     try {
-      const run = await postersService.generate({
-        title: title.trim(),
-        authors: authors.trim(),
-        affiliations: affiliations.trim(),
-        orientation,
-        preferredColumns,
-        accentColor,
-        background: "#ffffff",
-        engine,
-        blocks,
-      });
+      const run = await postersService.generate(toGenerateRequest());
       setRun(run);
       navigate(`/editor/${run.id}`);
     } catch (err) {
@@ -189,6 +121,10 @@ export default function CreatePosterPage() {
     }
   }
 
+  const totalWords =
+    countWords(title) +
+    blocks.reduce((sum, blk) => sum + countWords(blk.heading) + countWords(blk.text), 0);
+
   return (
     <div className="workspace-page">
       <header className="workspace-header">
@@ -198,16 +134,19 @@ export default function CreatePosterPage() {
           </span>
           <div>
             <strong>Infographix</strong>
-            <small>AI Poster Layout Pipeline &amp; Editor</small>
+            <small>AI Scientific Poster Layout Studio</small>
           </div>
         </div>
         <div className="workspace-header-actions">
+          <span className="draft-saved-pill" title="Your inputs are saved automatically in this browser">
+            <CheckCircle2 size={13} /> Draft auto-saved
+          </span>
           <a
             className="secondary-button"
             href={postersService.getTrainingExportUrl("jsonl")}
             download="infographix_training_runs.jsonl"
           >
-            <Download size={14} /> Export Training Data (.jsonl)
+            <Download size={14} /> Export Training Data
           </a>
         </div>
       </header>
@@ -215,12 +154,12 @@ export default function CreatePosterPage() {
       <main className="create-main">
         <form className="create-form-column" onSubmit={(e) => void handleGenerate(e)}>
           <div className="flow-heading compact-heading">
-            <span className="section-kicker">MODEL INFERENCE &amp; DATA COLLECTION</span>
-            <h1>Enter poster content</h1>
+            <span className="section-kicker">AI POSTER LAYOUT GENERATOR</span>
+            <h1>Compose your poster</h1>
             <p>
-              Provide your poster text, figures, and metadata. The AI pipeline retrieves a
-              compatible layout, optimizes placement, logs inputs/outputs to Supabase, and opens
-              the editor.
+              Enter your content, choose a poster size preset, and let the layout engine arrange
+              your sections and figures with zero overlap. Everything persists automatically when
+              you return from the editor.
             </p>
           </div>
 
@@ -231,7 +170,7 @@ export default function CreatePosterPage() {
               </span>
               <div>
                 <h2>Poster details</h2>
-                <p>Core header metadata fed into the layout model.</p>
+                <p>Header title, authors, and institutional affiliations.</p>
               </div>
             </div>
 
@@ -241,7 +180,7 @@ export default function CreatePosterPage() {
                 <input
                   required
                   value={title}
-                  onChange={(e) => setTitle(e.target.value)}
+                  onChange={(e) => setField({ title: e.target.value })}
                   placeholder="Enter your scientific poster title"
                 />
               </label>
@@ -251,7 +190,7 @@ export default function CreatePosterPage() {
                   <span>Authors</span>
                   <input
                     value={authors}
-                    onChange={(e) => setAuthors(e.target.value)}
+                    onChange={(e) => setField({ authors: e.target.value })}
                     placeholder="Jane Doe, John Smith"
                   />
                 </label>
@@ -259,7 +198,7 @@ export default function CreatePosterPage() {
                   <span>Affiliations</span>
                   <input
                     value={affiliations}
-                    onChange={(e) => setAffiliations(e.target.value)}
+                    onChange={(e) => setField({ affiliations: e.target.value })}
                     placeholder="University / Research Lab"
                   />
                 </label>
@@ -270,66 +209,144 @@ export default function CreatePosterPage() {
           <section className="config-block">
             <div className="config-block-heading">
               <span className="config-icon">
-                <Cpu size={18} />
+                <Maximize2 size={18} />
               </span>
               <div>
-                <h2>Layout &amp; model configuration</h2>
-                <p>Choose canvas geometry and which layout engine to test.</p>
+                <h2>Poster size &amp; presets</h2>
+                <p>
+                  Active canvas: <strong>{canvasWidth} × {canvasHeight} px</strong> ({orientation},{" "}
+                  {(canvasWidth / Math.max(1, canvasHeight)).toFixed(2)}:1)
+                </p>
               </div>
             </div>
 
-            <div className="create-two-col">
-              <div className="create-label">
-                <span>Orientation</span>
-                <div className="pill-toggle-row">
-                  {(["landscape", "portrait"] as const).map((item) => (
-                    <button
-                      key={item}
-                      type="button"
-                      className={orientation === item ? "pill-toggle active" : "pill-toggle"}
-                      onClick={() => setOrientation(item)}
-                    >
-                      {item === "landscape" ? "Landscape (1000×700)" : "Portrait (700×1000)"}
-                    </button>
-                  ))}
-                </div>
-              </div>
+            <div className="size-preset-grid">
+              {POSTER_SIZE_PRESETS.map((preset) => {
+                const isSelected = presetId === preset.id;
+                const maxDim = Math.max(preset.width, preset.height);
+                const previewW = Math.round((preset.width / maxDim) * 34);
+                const previewH = Math.round((preset.height / maxDim) * 34);
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    className={`size-preset-card ${isSelected ? "active" : ""}`}
+                    onClick={() => selectPreset(preset.id)}
+                  >
+                    <span
+                      className="size-preset-thumb"
+                      style={{ width: `${previewW}px`, height: `${previewH}px` }}
+                    />
+                    <span className="size-preset-copy">
+                      <strong>{preset.label}</strong>
+                      <small>{preset.subtitle}</small>
+                    </span>
+                  </button>
+                );
+              })}
 
+              <button
+                type="button"
+                className={`size-preset-card ${presetId === "custom" ? "active" : ""}`}
+                onClick={() => selectPreset("custom")}
+              >
+                <span className="size-preset-thumb custom-thumb">W×H</span>
+                <span className="size-preset-copy">
+                  <strong>Custom Size</strong>
+                  <small>400 – 4000 px</small>
+                </span>
+              </button>
+            </div>
+
+            <div className="custom-size-bar">
+              <label className="create-label">
+                <span>Width (px)</span>
+                <input
+                  type="number"
+                  min={400}
+                  max={4000}
+                  step={10}
+                  value={canvasWidth}
+                  onChange={(e) => setCustomSize(Number(e.target.value), canvasHeight)}
+                />
+              </label>
+              <label className="create-label">
+                <span>Height (px)</span>
+                <input
+                  type="number"
+                  min={400}
+                  max={4000}
+                  step={10}
+                  value={canvasHeight}
+                  onChange={(e) => setCustomSize(canvasWidth, Number(e.target.value))}
+                />
+              </label>
+              <button
+                type="button"
+                className="secondary-button swap-dim-btn"
+                title="Swap width and height"
+                onClick={() => setCustomSize(canvasHeight, canvasWidth)}
+              >
+                Swap W / H
+              </button>
+            </div>
+          </section>
+
+          <section className="config-block">
+            <div className="config-block-heading">
+              <span className="config-icon">
+                <Cpu size={18} />
+              </span>
+              <div>
+                <h2>Layout engine &amp; style</h2>
+                <p>Select your AI layout engine, column preference, and header accent color.</p>
+              </div>
+            </div>
+
+            <div className="engine-card-grid">
+              <button
+                type="button"
+                className={`engine-card ${engine === "neural" ? "active" : ""}`}
+                onClick={() => setField({ engine: "neural" })}
+              >
+                <span className="engine-card-icon">
+                  <Cpu size={16} />
+                </span>
+                <div>
+                  <strong>Neural Layout + Grid Refiner</strong>
+                  <small>Fast anchor-conditioned model with 0-overlap column refinement.</small>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                className={`engine-card ${engine === "adaptation" ? "active" : ""}`}
+                onClick={() => setField({ engine: "adaptation" })}
+              >
+                <span className="engine-card-icon">
+                  <FlaskConical size={16} />
+                </span>
+                <div>
+                  <strong>Retrieval + HiGHS LP Solver</strong>
+                  <small>Template adaptation solved via exact linear programming.</small>
+                </div>
+              </button>
+            </div>
+
+            <div className="create-two-col" style={{ marginTop: 16 }}>
               <div className="create-label">
-                <span>Columns</span>
+                <span>Preferred columns</span>
                 <div className="pill-toggle-row">
                   {[null, 2, 3, 4].map((col) => (
                     <button
                       key={String(col)}
                       type="button"
                       className={preferredColumns === col ? "pill-toggle active" : "pill-toggle"}
-                      onClick={() => setPreferredColumns(col)}
+                      onClick={() => setField({ preferredColumns: col })}
                     >
                       {col === null ? "Auto" : `${col} Cols`}
                     </button>
                   ))}
-                </div>
-              </div>
-            </div>
-
-            <div className="create-two-col" style={{ marginTop: 14 }}>
-              <div className="create-label">
-                <span>Model engine</span>
-                <div className="pill-toggle-row">
-                  <button
-                    type="button"
-                    className={engine === "adaptation" ? "pill-toggle active" : "pill-toggle"}
-                    onClick={() => setEngine("adaptation")}
-                  >
-                    <FlaskConical size={13} /> Retrieval + HiGHS LP
-                  </button>
-                  <button
-                    type="button"
-                    className={engine === "neural" ? "pill-toggle active" : "pill-toggle"}
-                    onClick={() => setEngine("neural")}
-                  >
-                    <Cpu size={13} /> Neural Layout Model
-                  </button>
                 </div>
               </div>
 
@@ -338,12 +355,13 @@ export default function CreatePosterPage() {
                 <div className="color-options" style={{ marginTop: 4 }}>
                   {ACCENT_COLORS.map((color) => (
                     <button
-                      key={color}
+                      key={color.hex}
                       type="button"
-                      aria-label={`Accent ${color}`}
-                      className={`color-swatch ${accentColor === color ? "active" : ""}`}
-                      style={{ backgroundColor: color }}
-                      onClick={() => setAccentColor(color)}
+                      title={color.name}
+                      aria-label={`Accent ${color.name}`}
+                      className={`color-swatch ${accentColor === color.hex ? "active" : ""}`}
+                      style={{ backgroundColor: color.hex }}
+                      onClick={() => setField({ accentColor: color.hex })}
                     />
                   ))}
                 </div>
@@ -356,9 +374,12 @@ export default function CreatePosterPage() {
               <span className="config-icon">
                 <Sparkles size={18} />
               </span>
-              <div>
-                <h2>Content blocks ({blocks.length})</h2>
-                <p>Add text sections, figures, or tables for the model to arrange.</p>
+              <div style={{ flex: 1 }}>
+                <h2>
+                  Content blocks ({blocks.length})
+                  <span className="word-count-summary">{totalWords} words total</span>
+                </h2>
+                <p>Add sections, bullet lists, figures, or tables. Word counts and aspect ratios guide box sizing.</p>
               </div>
             </div>
 
@@ -400,6 +421,9 @@ export default function CreatePosterPage() {
                             : "Section heading"
                         }
                       />
+                      {(block.type === "section" || block.type === "text" || block.type === "list") && (
+                        <span className="block-word-pill">{countWords(block.text)}w</span>
+                      )}
                     </div>
 
                     {(block.type === "section" ||
@@ -414,38 +438,52 @@ export default function CreatePosterPage() {
                     )}
 
                     {block.type === "figure" && (
-                      <div className="figure-input-grid">
-                        <label className="secondary-button">
-                          <FileImage size={14} />{" "}
-                          {block.imageDataUrl ? "Change image" : "Attach image (optional)"}
+                      <div className="figure-block-body">
+                        {block.imageDataUrl && (
+                          <div className="figure-thumb-preview">
+                            <img src={block.imageDataUrl} alt={block.heading || "Figure preview"} />
+                            <button
+                              type="button"
+                              title="Remove image"
+                              onClick={() => updateBlock(block.id, { imageDataUrl: undefined })}
+                            >
+                              <X size={12} />
+                            </button>
+                          </div>
+                        )}
+                        <div className="figure-input-grid">
+                          <label className="secondary-button">
+                            <FileImage size={14} />{" "}
+                            {block.imageDataUrl ? "Change image" : "Attach image (optional)"}
+                            <input
+                              className="visually-hidden"
+                              type="file"
+                              accept="image/*"
+                              onChange={(e) => void handleFigureImage(block.id, e)}
+                            />
+                          </label>
+                          <label className="inline-mini-field">
+                            <span>Aspect ratio</span>
+                            <input
+                              type="number"
+                              step="0.05"
+                              min="0.3"
+                              max="4"
+                              value={block.aspectRatio ?? 1.33}
+                              onChange={(e) =>
+                                updateBlock(block.id, {
+                                  aspectRatio: Number(e.target.value) || 1.33,
+                                })
+                              }
+                            />
+                          </label>
                           <input
-                            className="visually-hidden"
-                            type="file"
-                            accept="image/*"
-                            onChange={(e) => void handleFigureImage(block.id, e)}
+                            className="caption-input"
+                            value={block.caption || ""}
+                            onChange={(e) => updateBlock(block.id, { caption: e.target.value })}
+                            placeholder="Figure caption (optional)"
                           />
-                        </label>
-                        <label className="inline-mini-field">
-                          <span>Aspect ratio</span>
-                          <input
-                            type="number"
-                            step="0.05"
-                            min="0.3"
-                            max="4"
-                            value={block.aspectRatio ?? 1.33}
-                            onChange={(e) =>
-                              updateBlock(block.id, {
-                                aspectRatio: Number(e.target.value) || 1.33,
-                              })
-                            }
-                          />
-                        </label>
-                        <input
-                          className="caption-input"
-                          value={block.caption || ""}
-                          onChange={(e) => updateBlock(block.id, { caption: e.target.value })}
-                          placeholder="Figure caption (optional)"
-                        />
+                        </div>
                       </div>
                     )}
 
@@ -510,6 +548,13 @@ export default function CreatePosterPage() {
               <button
                 type="button"
                 className="add-section-button"
+                onClick={() => addBlock("list")}
+              >
+                <List size={14} /> Add bullet list
+              </button>
+              <button
+                type="button"
+                className="add-section-button"
                 onClick={() => addBlock("figure")}
               >
                 <FileImage size={14} /> Add figure
@@ -531,13 +576,14 @@ export default function CreatePosterPage() {
           )}
 
           <div className="flow-actions">
-            <button
-              type="button"
-              className="text-button"
-              onClick={() => setBlocks(STARTER_BLOCKS)}
-            >
-              Reset starter blocks
-            </button>
+            <div className="flow-left-actions">
+              <button type="button" className="text-button" onClick={resetToStarter}>
+                <RotateCcw size={13} /> Reset sample
+              </button>
+              <button type="button" className="text-button" onClick={clearDraft}>
+                Clear all
+              </button>
+            </div>
             <button type="submit" className="primary-button" disabled={submitting}>
               {submitting ? (
                 <>

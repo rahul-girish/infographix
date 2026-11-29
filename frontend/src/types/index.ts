@@ -22,6 +22,8 @@ export interface PosterGenerateRequest {
   authors: string;
   affiliations?: string;
   orientation: Orientation;
+  canvasWidth?: number;
+  canvasHeight?: number;
   preferredColumns?: number | null;
   accentColor: string;
   background: string;

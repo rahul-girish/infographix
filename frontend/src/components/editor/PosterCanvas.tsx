@@ -44,7 +44,7 @@ function CanvasImage({
   const activeImage = validSrc ? image : undefined;
 
   const imageRatio = activeImage ? activeImage.naturalWidth / activeImage.naturalHeight : 1;
-  const frameRatio = element.width / element.height;
+  const frameRatio = element.width / Math.max(1, element.height);
   const crop =
     activeImage && element.imageFit === "cover"
       ? imageRatio > frameRatio
@@ -105,12 +105,17 @@ export default function PosterCanvas({ readOnly = false }: { readOnly?: boolean 
   const select = useEditorStore((state) => state.select);
   const updateElement = useEditorStore((state) => state.updateElement);
   const setStageExporter = useEditorStore((state) => state.setStageExporter);
+  const setZoom = useEditorStore((state) => state.setZoom);
 
   const stageRef = useRef<Konva.Stage>(null);
   const overlayLayerRef = useRef<Konva.Layer>(null);
   const transformerRef = useRef<Konva.Transformer>(null);
   const lastDragPosition = useRef<{ x: number; y: number } | null>(null);
+  const inlineTextareaRef = useRef<HTMLTextAreaElement>(null);
+
   const [guides, setGuides] = useState<{ x?: number; y?: number }>({});
+  const [editingTextId, setEditingTextId] = useState<string | null>(null);
+  const [editingTextValue, setEditingTextValue] = useState("");
 
   useEffect(() => {
     setStageExporter(() => {
@@ -132,16 +137,24 @@ export default function PosterCanvas({ readOnly = false }: { readOnly?: boolean 
     const transformer = transformerRef.current;
     const stage = stageRef.current;
     if (!transformer || !stage) return;
-    const selectedNodes = !readOnly
-      ? selectedIds
-          .map((id) => ({ id, element: document?.elements.find((element) => element.id === id) }))
-          .filter((entry) => entry.element && !entry.element.locked && entry.element.visible)
-          .map((entry) => stage.findOne(`#${entry.id}`))
-          .filter((node): node is Konva.Node => Boolean(node))
-      : [];
+    const selectedNodes =
+      !readOnly && !editingTextId
+        ? selectedIds
+            .map((id) => ({ id, element: document?.elements.find((element) => element.id === id) }))
+            .filter((entry) => entry.element && !entry.element.locked && entry.element.visible)
+            .map((entry) => stage.findOne(`#${entry.id}`))
+            .filter((node): node is Konva.Node => Boolean(node))
+        : [];
     transformer.nodes(selectedNodes);
     transformer.getLayer()?.batchDraw();
-  }, [selectedId, selectedIds, document, readOnly]);
+  }, [selectedId, selectedIds, document, readOnly, editingTextId]);
+
+  useEffect(() => {
+    if (editingTextId && inlineTextareaRef.current) {
+      inlineTextareaRef.current.focus();
+      inlineTextareaRef.current.select();
+    }
+  }, [editingTextId]);
 
   if (!document) return null;
 
@@ -151,7 +164,27 @@ export default function PosterCanvas({ readOnly = false }: { readOnly?: boolean 
     .filter((element) => element.visible)
     .sort((a, b) => a.layer - b.layer);
 
+  const editingElement = editingTextId
+    ? document.elements.find((el) => el.id === editingTextId && el.type === "text")
+    : null;
+
+  const singleSelectedElement =
+    selectedIds.length === 1
+      ? document.elements.find((element) => element.id === selectedId)
+      : null;
+
   const snapPosition = (value: number) => (snapToGrid ? Math.round(value / 10) * 10 : value);
+
+  const commitInlineEdit = () => {
+    if (!editingElement) {
+      setEditingTextId(null);
+      return;
+    }
+    if (editingTextValue !== (editingElement.text || "")) {
+      updateElement(editingElement.id, { text: editingTextValue });
+    }
+    setEditingTextId(null);
+  };
 
   const handleDragMove = (event: Konva.KonvaEventObject<DragEvent>, element: PosterElement) => {
     if (snapToGrid) {
@@ -204,12 +237,25 @@ export default function PosterCanvas({ readOnly = false }: { readOnly?: boolean 
   };
 
   return (
-    <div className="poster-stage-shell">
+    <div
+      className="poster-stage-shell"
+      style={{ position: "relative" }}
+      onWheel={(event) => {
+        if (event.ctrlKey || event.metaKey) {
+          event.preventDefault();
+          const delta = event.deltaY < 0 ? 0.08 : -0.08;
+          setZoom(zoom + delta);
+        }
+      }}
+    >
       <Stage
         ref={stageRef}
         width={width}
         height={height}
         onMouseDown={(event) => {
+          if (editingTextId) {
+            commitInlineEdit();
+          }
           if (
             event.target === event.target.getStage() ||
             event.target.name() === "poster-background"
@@ -218,6 +264,9 @@ export default function PosterCanvas({ readOnly = false }: { readOnly?: boolean 
           }
         }}
         onTouchStart={(event) => {
+          if (editingTextId) {
+            commitInlineEdit();
+          }
           if (
             event.target === event.target.getStage() ||
             event.target.name() === "poster-background"
@@ -263,14 +312,6 @@ export default function PosterCanvas({ readOnly = false }: { readOnly?: boolean 
                   width: Math.max(12, node.width() * node.scaleX()),
                   height: Math.max(12, node.height() * node.scaleY()),
                   rotation: node.rotation(),
-                  ...(element.type === "text"
-                    ? {
-                        fontSize: Math.max(
-                          8,
-                          (element.fontSize || 16) * Math.max(node.scaleX(), node.scaleY())
-                        ),
-                      }
-                    : {}),
                   ...(["line", "arrow"].includes(element.type)
                     ? {
                         points: (element.points || [0, 0, element.width, element.height]).map(
@@ -286,10 +327,18 @@ export default function PosterCanvas({ readOnly = false }: { readOnly?: boolean 
             };
 
             if (element.type === "text") {
+              const isEditingThis = editingTextId === element.id;
+              const safeWidth = Math.max(48, Number(element.width) || 200);
               return (
                 <Text
                   key={element.id}
-                  {...common}
+                  id={element.id}
+                  x={element.x}
+                  y={element.y}
+                  width={safeWidth}
+                  rotation={element.rotation}
+                  opacity={isEditingThis ? 0 : (element.opacity ?? 1)}
+                  draggable={selectable && !isEditingThis}
                   text={element.text || ""}
                   fontFamily={element.fontFamily || "Arial"}
                   fontSize={element.fontSize || 16}
@@ -298,9 +347,51 @@ export default function PosterCanvas({ readOnly = false }: { readOnly?: boolean 
                   }`}
                   textDecoration={element.underline ? "underline" : ""}
                   align={element.align || "left"}
-                  lineHeight={element.lineHeight || 1.2}
+                  lineHeight={element.lineHeight || 1.25}
                   fill={element.fill || "#172033"}
                   wrap="word"
+                  padding={2}
+                  onClick={(event) => onSelect(event.evt.shiftKey)}
+                  onTap={(event) => onSelect(event.evt.shiftKey)}
+                  onDblClick={() => {
+                    if (!selectable) return;
+                    select(element.id, false);
+                    setEditingTextId(element.id);
+                    setEditingTextValue(element.text || "");
+                  }}
+                  onDblTap={() => {
+                    if (!selectable) return;
+                    select(element.id, false);
+                    setEditingTextId(element.id);
+                    setEditingTextValue(element.text || "");
+                  }}
+                  onDragStart={handleDragStart}
+                  onDragMove={(event) => handleDragMove(event, element)}
+                  onDragEnd={(event) => handleDragEnd(event, element)}
+                  onTransform={(event) => {
+                    const node = event.target as Konva.Text;
+                    const nextW = Math.max(48, node.width() * node.scaleX());
+                    node.setAttrs({
+                      width: nextW,
+                      scaleX: 1,
+                      scaleY: 1,
+                    });
+                  }}
+                  onTransformEnd={(event) => {
+                    const node = event.target as Konva.Text;
+                    const nextW = Math.max(48, node.width() * node.scaleX());
+                    node.scaleX(1);
+                    node.scaleY(1);
+                    node.width(nextW);
+                    const measuredH = Math.max(20, node.height());
+                    updateElement(element.id, {
+                      x: node.x(),
+                      y: node.y(),
+                      width: Math.round(nextW * 10) / 10,
+                      height: Math.round(measuredH * 10) / 10,
+                      rotation: node.rotation(),
+                    });
+                  }}
                 />
               );
             }
@@ -406,6 +497,15 @@ export default function PosterCanvas({ readOnly = false }: { readOnly?: boolean 
           {!readOnly && (
             <Transformer
               ref={transformerRef}
+              enabledAnchors={
+                singleSelectedElement?.type === "text"
+                  ? ["middle-left", "middle-right", "top-left", "top-right", "bottom-left", "bottom-right"]
+                  : undefined
+              }
+              boundBoxFunc={(oldBox, newBox) => {
+                if (newBox.width < 32 || newBox.height < 16) return oldBox;
+                return newBox;
+              }}
               rotateEnabled={Boolean(
                 selectedIds.length &&
                   selectedIds.some(
@@ -414,9 +514,7 @@ export default function PosterCanvas({ readOnly = false }: { readOnly?: boolean 
               )}
               keepRatio={Boolean(
                 selectedIds.length === 1 &&
-                  ["image", "circle"].includes(
-                    document.elements.find((element) => element.id === selectedId)?.type || ""
-                  )
+                  ["image", "circle"].includes(singleSelectedElement?.type || "")
               )}
               borderStroke="#4563ec"
               anchorStroke="#4563ec"
@@ -426,6 +524,43 @@ export default function PosterCanvas({ readOnly = false }: { readOnly?: boolean 
           )}
         </Layer>
       </Stage>
+
+      {editingElement && (
+        <textarea
+          ref={inlineTextareaRef}
+          className="inline-canvas-textarea"
+          value={editingTextValue}
+          onChange={(event) => setEditingTextValue(event.target.value)}
+          onBlur={commitInlineEdit}
+          onKeyDown={(event) => {
+            if (event.key === "Escape") {
+              event.preventDefault();
+              commitInlineEdit();
+            }
+          }}
+          style={{
+            position: "absolute",
+            left: `${editingElement.x * zoom}px`,
+            top: `${editingElement.y * zoom}px`,
+            width: `${Math.max(48, editingElement.width) * zoom}px`,
+            minHeight: `${Math.max(32, editingElement.height) * zoom}px`,
+            fontSize: `${(editingElement.fontSize || 16) * zoom}px`,
+            fontFamily: editingElement.fontFamily || "Arial",
+            fontWeight: editingElement.fontWeight === "bold" ? 700 : 400,
+            fontStyle: editingElement.fontStyle === "italic" ? "italic" : "normal",
+            lineHeight: editingElement.lineHeight || 1.25,
+            textAlign: editingElement.align || "left",
+            color: editingElement.fill || "#172033",
+            background:
+              editingElement.semanticRole === "title" ||
+              editingElement.semanticRole === "author_info"
+                ? `${document.accentColor}dd`
+                : "rgba(255, 255, 255, 0.96)",
+            transform: editingElement.rotation ? `rotate(${editingElement.rotation}deg)` : undefined,
+            transformOrigin: "top left",
+          }}
+        />
+      )}
     </div>
   );
 }

@@ -24,6 +24,8 @@ class PosterGenerateRequest(BaseModel):
     authors: str = Field(default="", max_length=500)
     affiliations: str = Field(default="", max_length=500)
     orientation: Literal["landscape", "portrait"] = "landscape"
+    canvasWidth: Optional[int] = Field(default=None, ge=400, le=4000)
+    canvasHeight: Optional[int] = Field(default=None, ge=400, le=4000)
     preferredColumns: Optional[int] = Field(default=None, ge=1, le=4)
     accentColor: str = "#3458e8"
     background: str = "#ffffff"

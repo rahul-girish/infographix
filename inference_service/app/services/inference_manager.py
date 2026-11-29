@@ -506,9 +506,13 @@ class InferenceManager:
         }
 
     def _build_poster_request(
-        self, payload: PosterRequestPayload
+        self,
+        payload: PosterRequestPayload,
+        canvas_w: int,
+        canvas_h: int,
     ) -> tuple[PosterRequest, dict[str, dict[str, Any]]]:
-        aspect_ratio = 1.414 if payload.orientation == "landscape" else 0.707
+        aspect_ratio = round(float(canvas_w) / max(1.0, float(canvas_h)), 4)
+        orientation = "landscape" if canvas_w >= canvas_h else "portrait"
         blocks_meta: dict[str, dict[str, Any]] = {}
         demands: list[ContentBlockDemand] = []
 
@@ -710,7 +714,7 @@ class InferenceManager:
         req = PosterRequest(
             request_id=f"req_{uuid.uuid4().hex[:10]}",
             requested_aspect_ratio=aspect_ratio,
-            requested_orientation=payload.orientation,
+            requested_orientation=orientation,
             preferred_column_count=payload.preferredColumns,
             blocks=demands,
             author_count=max(1, len([a for a in authors_str.split(",") if a.strip()])),
@@ -956,9 +960,10 @@ class InferenceManager:
             meta = blocks_meta.get(bid, {})
             content = meta.get("content") or el.get("content") or ""
             source_block_id = meta.get("sourceBlockId", bid)
+            font_scale = float(np.clip(min(canvas_w, canvas_h) / 700.0, 0.75, 2.5))
 
             if etype == "title":
-                font_size = float(np.clip(round(h * 0.44), 20, 38))
+                font_size = float(np.clip(round(h * 0.44), round(20 * font_scale), round(38 * font_scale)))
                 konva_elements.append({
                     "id": bid,
                     "type": "text",
@@ -985,7 +990,7 @@ class InferenceManager:
                 layer_idx += 1
 
             elif etype == "author_info":
-                font_size = float(np.clip(round(h * 0.40), 12, 18))
+                font_size = float(np.clip(round(h * 0.40), round(12 * font_scale), round(18 * font_scale)))
                 konva_elements.append({
                     "id": bid,
                     "type": "text",
@@ -1012,7 +1017,7 @@ class InferenceManager:
                 layer_idx += 1
 
             elif etype == "section":
-                font_size = float(np.clip(round(h * 0.55), 14, 22))
+                font_size = float(np.clip(round(h * 0.55), round(14 * font_scale), round(22 * font_scale)))
                 konva_elements.append({
                     "id": bid,
                     "type": "text",
@@ -1054,7 +1059,7 @@ class InferenceManager:
                     "locked": False,
                     "fill": "#1e293b",
                     "fontFamily": "Arial",
-                    "fontSize": 13,
+                    "fontSize": float(round(13 * font_scale)),
                     "fontWeight": "normal",
                     "align": "left",
                     "lineHeight": 1.38,
@@ -1080,7 +1085,7 @@ class InferenceManager:
                     "locked": False,
                     "fill": "#475569",
                     "fontFamily": "Arial",
-                    "fontSize": 11,
+                    "fontSize": float(round(11 * font_scale)),
                     "fontStyle": "italic",
                     "align": "left",
                     "lineHeight": 1.3,
@@ -1220,16 +1225,19 @@ class InferenceManager:
 
         t0 = time.perf_counter()
         poster_in = payload.request
-        canvas_w, canvas_h = (1000, 700) if poster_in.orientation == "landscape" else (700, 1000)
+        default_w, default_h = (1000, 700) if poster_in.orientation == "landscape" else (700, 1000)
+        canvas_w = int(poster_in.canvasWidth or default_w)
+        canvas_h = int(poster_in.canvasHeight or default_h)
+        resolved_orientation = "landscape" if canvas_w >= canvas_h else "portrait"
 
-        req, blocks_meta = self._build_poster_request(poster_in)
+        req, blocks_meta = self._build_poster_request(poster_in, canvas_w, canvas_h)
         request_summary = req.to_summary_dict()
 
         cands_df = self.retriever.retrieve_for_request(req, top_k=5, diversify=True)
         if len(cands_df) == 0:
             raise InferenceExecutionError("LayoutRetriever returned zero candidate templates.")
 
-        columns_used = poster_in.preferredColumns or (3 if poster_in.orientation == "landscape" else 2)
+        columns_used = poster_in.preferredColumns or (3 if resolved_orientation == "landscape" else 2)
         candidates_meta = [
             {
                 "rank": int(idx) + 1,
@@ -1346,7 +1354,7 @@ class InferenceManager:
             "title": poster_in.title.strip(),
             "width": canvas_w,
             "height": canvas_h,
-            "orientation": poster_in.orientation,
+            "orientation": resolved_orientation,
             "background": poster_in.background,
             "accentColor": poster_in.accentColor,
             "columns": columns_used,

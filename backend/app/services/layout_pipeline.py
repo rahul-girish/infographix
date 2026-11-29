@@ -65,6 +65,8 @@ class LayoutPipelineService:
                 "authors": payload.authors,
                 "affiliations": payload.affiliations,
                 "orientation": payload.orientation,
+                "canvasWidth": payload.canvasWidth,
+                "canvasHeight": payload.canvasHeight,
                 "preferredColumns": payload.preferredColumns,
                 "accentColor": payload.accentColor,
                 "background": payload.background,

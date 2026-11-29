@@ -10,15 +10,18 @@ import {
   Minus,
   Plus,
   Redo2,
+  RefreshCw,
   Save,
   Star,
   Undo2,
 } from "lucide-react";
 import { EditorProperties, EditorSidebar } from "../components/editor/EditorPanels";
 import PosterCanvas from "../components/editor/PosterCanvas";
+import { RegenerateModal } from "../components/editor/RegenerateModal";
 import { postersService } from "../services/posters";
+import { useDraftStore } from "../stores/draftStore";
 import { useEditorStore } from "../stores/editorStore";
-import type { PosterElement } from "../types";
+import type { GenerationRun, PosterElement } from "../types";
 
 export default function EditorPage() {
   const { runId = "" } = useParams();
@@ -39,12 +42,16 @@ export default function EditorPage() {
   const undo = useEditorStore((state) => state.undo);
   const redo = useEditorStore((state) => state.redo);
 
+  const syncFromDocument = useDraftStore((state) => state.syncFromDocument);
+
   const [loading, setLoading] = useState(() =>
     Boolean(runId && (useEditorStore.getState().run?.id !== runId || !useEditorStore.getState().document))
   );
   const [error, setError] = useState("");
   const [saveLabel, setSaveLabel] = useState("Synced to Supabase");
   const [exportingPdf, setExportingPdf] = useState(false);
+  const [regenOpen, setRegenOpen] = useState(false);
+  const [syncedAddedCount, setSyncedAddedCount] = useState(0);
 
   const canvasAreaRef = useRef<HTMLDivElement>(null);
   const copyBuffer = useRef<PosterElement | null>(null);
@@ -122,6 +129,9 @@ export default function EditorPage() {
       } else if (command && event.key.toLowerCase() === "y") {
         event.preventDefault();
         useEditorStore.getState().redo();
+      } else if (command && event.key.toLowerCase() === "d" && selectedId) {
+        event.preventDefault();
+        useEditorStore.getState().duplicateElement(selectedId);
       } else if (command && event.key.toLowerCase() === "c" && selectedId && document) {
         const element = document.elements.find((item) => item.id === selectedId);
         if (element) copyBuffer.current = structuredClone(element);
@@ -131,6 +141,7 @@ export default function EditorPage() {
         useEditorStore.getState().addElement({
           ...element,
           id: crypto.randomUUID(),
+          sourceBlockId: undefined,
           name: `${element.name} copy`,
           x: element.x + 18,
           y: element.y + 18,
@@ -138,6 +149,21 @@ export default function EditorPage() {
         });
       } else if ((event.key === "Delete" || event.key === "Backspace") && selectedId) {
         useEditorStore.getState().removeElement(selectedId);
+      } else if (
+        selectedId &&
+        document &&
+        ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.key)
+      ) {
+        const element = document.elements.find((item) => item.id === selectedId);
+        if (!element || element.locked) return;
+        event.preventDefault();
+        const step = event.shiftKey ? 10 : 1;
+        const dx = event.key === "ArrowLeft" ? -step : event.key === "ArrowRight" ? step : 0;
+        const dy = event.key === "ArrowUp" ? -step : event.key === "ArrowDown" ? step : 0;
+        useEditorStore.getState().updateElement(selectedId, {
+          x: element.x + dx,
+          y: element.y + dy,
+        });
       }
     }
     window.addEventListener("keydown", handleKeys);
@@ -148,7 +174,7 @@ export default function EditorPage() {
     if (!document || !canvasAreaRef.current) return;
     const { clientWidth, clientHeight } = canvasAreaRef.current;
     setZoom(
-      Math.min(1.1, (clientWidth - 40) / document.width, (clientHeight - 105) / document.height)
+      Math.min(1.1, (clientWidth - 48) / document.width, (clientHeight - 115) / document.height)
     );
   }, [document, setZoom]);
 
@@ -160,6 +186,32 @@ export default function EditorPage() {
     });
     return () => window.cancelAnimationFrame(frame);
   }, [document, fitToScreen, loading, runId]);
+
+  function handleBackToInputs() {
+    if (document) {
+      syncFromDocument(document);
+    }
+    navigate("/");
+  }
+
+  function handleOpenRegenerate() {
+    if (document) {
+      const added = syncFromDocument(document);
+      setSyncedAddedCount(added);
+    } else {
+      setSyncedAddedCount(0);
+    }
+    setRegenOpen(true);
+  }
+
+  function handleRegenerated(newRun: GenerationRun) {
+    setRun(newRun);
+    loadedRunId.current = newRun.id;
+    lastSavedDocument.current = JSON.stringify(newRun.poster);
+    didFitForRun.current = "";
+    setSaveLabel("Synced to Supabase");
+    navigate(`/editor/${newRun.id}`, { replace: true });
+  }
 
   function getSafeSlug() {
     return (
@@ -225,11 +277,11 @@ export default function EditorPage() {
       <header className="editor-topbar">
         <button
           className="editor-back"
-          onClick={() => navigate("/")}
-          title="Create new poster"
+          onClick={handleBackToInputs}
+          title="Back to poster inputs (syncs canvas edits & added elements)"
           aria-label="Back to poster input"
         >
-          <ArrowLeft size={17} />
+          <ArrowLeft size={16} />
         </button>
 
         <div className="editor-document-name">
@@ -264,24 +316,31 @@ export default function EditorPage() {
           <button title="Redo (Ctrl+Y)" onClick={redo} disabled={!redoStack.length}>
             <Redo2 size={17} />
           </button>
+          <button
+            className="preview-button regen-button"
+            onClick={handleOpenRegenerate}
+            title="Modify content, size, or engine and regenerate layout"
+          >
+            <RefreshCw size={14} /> Regenerate
+          </button>
           {runId && (
             <button
               className="preview-button"
               onClick={() => void saveEdits()}
               title="Save edits to Supabase training dataset"
             >
-              <Save size={15} /> Save
+              <Save size={14} /> Save
             </button>
           )}
           <button className="preview-button" onClick={() => void handleDownloadPng()}>
-            <Download size={15} /> PNG
+            <Download size={14} /> PNG
           </button>
           <button
             className="editor-save-button"
             onClick={() => void handleDownloadPdf()}
             disabled={exportingPdf}
           >
-            {exportingPdf ? <Loader2 size={15} className="spin" /> : <FileDown size={15} />} PDF
+            {exportingPdf ? <Loader2 size={14} className="spin" /> : <FileDown size={14} />} PDF
           </button>
         </div>
       </header>
@@ -294,7 +353,7 @@ export default function EditorPage() {
             className={showGrid ? "toolbar-option active" : "toolbar-option"}
             onClick={() => useEditorStore.getState().toggleGrid()}
           >
-            <Grid2X2 size={15} /> Grid
+            <Grid2X2 size={14} /> Grid
           </button>
           <button
             className={snapToGrid ? "toolbar-option active" : "toolbar-option"}
@@ -314,7 +373,7 @@ export default function EditorPage() {
                     className={(run?.feedbackRating || 0) >= star ? "star-btn active" : "star-btn"}
                     onClick={() => void handleRate(star)}
                   >
-                    <Star size={13} />
+                    <Star size={14} />
                   </button>
                 ))}
               </div>
@@ -324,11 +383,11 @@ export default function EditorPage() {
 
         <div className="toolbar-zoom">
           <button title="Zoom out" onClick={() => setZoom(zoom - 0.1)}>
-            <Minus size={15} />
+            <Minus size={14} />
           </button>
           <span>{Math.round(zoom * 100)}%</span>
           <button title="Zoom in" onClick={() => setZoom(zoom + 0.1)}>
-            <Plus size={15} />
+            <Plus size={14} />
           </button>
           <button className="fit-button" onClick={fitToScreen}>
             Fit
@@ -355,7 +414,9 @@ export default function EditorPage() {
                   : "Loading poster"}
               </small>
             </div>
-            <span className="canvas-hint">Click an element to edit · Drag to move</span>
+            <span className="canvas-hint">
+              Double-click text to edit · Drag handles to reflow · Ctrl+Scroll to zoom
+            </span>
           </div>
           <div className="canvas-viewport">
             {loading ? (
@@ -365,7 +426,7 @@ export default function EditorPage() {
             ) : (
               <div className="loading-state">
                 No poster loaded.{" "}
-                <button className="inline-link" onClick={() => navigate("/")}>
+                <button className="inline-link" onClick={handleBackToInputs}>
                   Create a poster
                 </button>
               </div>
@@ -380,6 +441,13 @@ export default function EditorPage() {
         </main>
         <EditorProperties onError={setError} />
       </div>
+
+      <RegenerateModal
+        open={regenOpen}
+        syncedAddedCount={syncedAddedCount}
+        onClose={() => setRegenOpen(false)}
+        onRegenerated={handleRegenerated}
+      />
     </div>
   );
 }
