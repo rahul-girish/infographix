@@ -276,7 +276,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--fit-local-retriever", action="store_true", default=_env_bool("FIT_LOCAL_RETRIEVER", False))
 
     parser.add_argument("--semantic-version", type=str, default=_env_str("SEMANTIC_VERSION", "auto"))
-    parser.add_argument("--epochs", type=int, default=_env_int("RETRAIN_EPOCHS", 15))
+    parser.add_argument("--epochs", type=int, default=_env_int("RETRAIN_EPOCHS", 40))
     parser.add_argument("--batch-size", type=int, default=_env_int("RETRAIN_BATCH_SIZE", 16))
     parser.add_argument("--lr", type=float, default=_env_float("RETRAIN_LR", 1e-3))
     parser.add_argument("--seed", type=int, default=_env_int("RETRAIN_SEED", 42))
