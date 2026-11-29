@@ -305,6 +305,60 @@ class TestPrometheusMetrics(unittest.TestCase):
                 self.assertEqual(m_post.call_args[0][0], "https://otlp-gateway-prod-us-east-0.grafana.net/otlp/v1/metrics")
                 self.assertEqual(m_post.call_args[1]["auth"], ("12345", "glc_test_key"))
 
+    def test_grafana_alert_webhook_bridge_auth_dispatch_and_cooldown(self) -> None:
+        import inference_service.app.routes.metrics as metrics_route
+
+        metrics_route._LAST_DISPATCH_MONO = 0.0
+        settings = Settings(
+            SKIP_STARTUP_INIT=True,
+            METRICS_ENABLED=True,
+            ALERT_WEBHOOK_SECRET="wh-secret-123",
+            GITHUB_DISPATCH_TOKEN="ghp_test_token",
+            GITHUB_REPO="rahul-girish/infographix",
+            ALERT_RETRAIN_COOLDOWN_SECONDS=3600.0,
+        )
+        app = create_app(settings)
+        with TestClient(app) as client:
+            # Missing / invalid secret -> 401
+            self.assertEqual(
+                client.post("/v1/monitoring/alert-webhook", json={"status": "firing"}).status_code,
+                401,
+            )
+            # Resolved alert -> ignored cleanly
+            r_res = client.post(
+                "/v1/monitoring/alert-webhook",
+                headers={"Authorization": "Bearer wh-secret-123"},
+                json={"status": "resolved", "title": "Drift Resolved"},
+            )
+            self.assertEqual(r_res.status_code, 200)
+            self.assertEqual(r_res.json()["status"], "ignored")
+
+            # Firing alert -> dispatches GitHub repository_dispatch
+            fake_gh = SimpleNamespace(status_code=204, text="")
+            with patch("inference_service.app.routes.metrics.requests.post", return_value=fake_gh) as m_post:
+                r_fire = client.post(
+                    "/v1/monitoring/alert-webhook",
+                    headers={"Authorization": "Bearer wh-secret-123"},
+                    json={"status": "firing", "title": "Infographix Data Drift Alert"},
+                )
+                self.assertEqual(r_fire.status_code, 200)
+                self.assertEqual(r_fire.json()["status"], "dispatched")
+                self.assertEqual(
+                    m_post.call_args[0][0],
+                    "https://api.github.com/repos/rahul-girish/infographix/dispatches",
+                )
+                self.assertEqual(m_post.call_args[1]["json"]["event_type"], "drift-detected")
+
+                # Immediate second firing alert -> blocked by cooldown (no duplicate dispatch)
+                r_cool = client.post(
+                    "/v1/monitoring/alert-webhook",
+                    headers={"Authorization": "Bearer wh-secret-123"},
+                    json={"status": "firing", "title": "Infographix Data Drift Alert"},
+                )
+                self.assertEqual(r_cool.status_code, 200)
+                self.assertEqual(r_cool.json()["status"], "cooldown_active")
+                self.assertEqual(m_post.call_count, 1)
+
 
 if __name__ == "__main__":
     unittest.main()

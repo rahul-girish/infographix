@@ -84,6 +84,12 @@ class Settings(BaseSettings):
     GRAFANA_API_KEY: Optional[str] = None
     GRAFANA_PUSH_INTERVAL_SECONDS: float = 15.0
 
+    # Optional Grafana Alert -> GitHub Actions repository_dispatch webhook bridge
+    ALERT_WEBHOOK_SECRET: Optional[str] = None
+    GITHUB_DISPATCH_TOKEN: Optional[str] = None
+    GITHUB_REPO: str = "rahul-girish/infographix"
+    ALERT_RETRAIN_COOLDOWN_SECONDS: float = 3600.0
+
     CORS_ORIGINS: List[str] = ["*"]
 
     model_config = SettingsConfigDict(

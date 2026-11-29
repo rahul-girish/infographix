@@ -60,3 +60,5 @@ clearml.conf
 /PHASE_*.md
 
 /CODEBASE_*.md
+
+.azure-build-context/

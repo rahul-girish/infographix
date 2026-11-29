@@ -1,0 +1,132 @@
+name: Automated Azure Retraining Trigger
+
+on:
+  # Periodic fallback check every 6 hours so valid human feedback is never ignored
+  schedule:
+    - cron: "0 */6 * * *"
+
+  # Event-driven triggers from Grafana Cloud Alert Webhook (via Render bridge)
+  repository_dispatch:
+    types:
+      - drift-detected
+      - feedback-threshold
+
+  # Manual trigger for development, debugging, or ad-hoc retraining
+  workflow_dispatch:
+    inputs:
+      force_retrain:
+        description: "Bypass feedback count threshold and start Azure retraining immediately"
+        required: true
+        default: true
+        type: boolean
+      feedback_threshold:
+        description: "Minimum unconsumed valid Supabase corrections required (ignored if force_retrain=true)"
+        required: true
+        default: "100"
+        type: string
+      trigger_reason:
+        description: "Reason tag recorded in ClearML and Azure logs"
+        required: true
+        default: "manual_workflow"
+        type: string
+
+# Prevent overlapping trigger evaluations
+concurrency:
+  group: infographix-azure-retrain
+  cancel-in-progress: false
+
+jobs:
+  evaluate-and-trigger:
+    name: Evaluate Feedback & Trigger Azure Retraining Job
+    runs-on: ubuntu-latest
+    env:
+      PYTHONPATH: .
+      DATABASE_URL: ${{ secrets.SUPABASE_DATABASE_URL }}
+      AZURE_RESOURCE_GROUP: infographix-rg
+      AZURE_JOB_NAME: infographix-retrain-job
+      RETRAIN_FEEDBACK_THRESHOLD: ${{ inputs.feedback_threshold || vars.RETRAIN_FEEDBACK_THRESHOLD || '100' }}
+      SUPABASE_MIN_RATING: ${{ vars.SUPABASE_MIN_RATING || '4' }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Set up Python & lightweight trigger dependencies
+        uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+          enable-cache: true
+
+      - name: Install trigger checker dependencies
+        run: |
+          uv venv --clear .venv
+          uv pip install sqlalchemy psycopg2-binary numpy pandas scipy
+
+      - name: Evaluate retraining trigger condition
+        id: trigger
+        run: |
+          FORCE_FLAG=""
+          REASON="scheduled_check"
+          if [ "${{ github.event_name }}" = "repository_dispatch" ]; then
+            REASON="${{ github.event.action }}"
+            if [ "${{ github.event.action }}" = "drift-detected" ]; then
+              FORCE_FLAG="--force"
+            fi
+          elif [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            REASON="${{ inputs.trigger_reason }}"
+            if [ "${{ inputs.force_retrain }}" = "true" ]; then
+              FORCE_FLAG="--force"
+            fi
+          fi
+
+          .venv/bin/python -m retraining.check_trigger \
+            --threshold "$RETRAIN_FEEDBACK_THRESHOLD" \
+            --min-rating "$SUPABASE_MIN_RATING" \
+            --reason "$REASON" \
+            $FORCE_FLAG
+
+      - name: Skip retraining if threshold not met
+        if: steps.trigger.outputs.should_retrain != 'true'
+        run: |
+          echo "Retraining skipped: ${{ steps.trigger.outputs.trigger_reason }}"
+          echo "## Retraining Check — Skipped" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **Reason:** \`${{ steps.trigger.outputs.trigger_reason }}\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- **Pending valid corrections:** \`${{ steps.trigger.outputs.pending_valid_count }}\`" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Azure Login
+        if: steps.trigger.outputs.should_retrain == 'true'
+        uses: azure/login@v2
+        with:
+          creds: ${{ secrets.AZURE_CREDENTIALS }}
+
+      - name: Guard against concurrent Azure executions & start retraining job
+        if: steps.trigger.outputs.should_retrain == 'true'
+        run: |
+          RUNNING_COUNT=$(az containerapp job execution list \
+            --name "$AZURE_JOB_NAME" \
+            --resource-group "$AZURE_RESOURCE_GROUP" \
+            --query "length([?properties.status=='Running' || properties.status=='Processing'])" \
+            -o tsv)
+
+          echo "Currently active Azure executions: ${RUNNING_COUNT}"
+          if [ "${RUNNING_COUNT:-0}" -gt 0 ]; then
+            echo "An Azure retraining execution is already running; skipping duplicate launch."
+            echo "## Retraining Trigger — Deduplicated" >> "$GITHUB_STEP_SUMMARY"
+            echo "- Active execution already in progress on \`$AZURE_JOB_NAME\`; skipped launch." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          EXEC_NAME=$(az containerapp job start \
+            --name "$AZURE_JOB_NAME" \
+            --resource-group "$AZURE_RESOURCE_GROUP" \
+            --query "name" \
+            -o tsv)
+
+          echo "Started Azure Container Apps Job execution: ${EXEC_NAME}"
+          {
+            echo "## Azure Retraining Job Started"
+            echo "- **Job:** \`${AZURE_JOB_NAME}\` (\`${AZURE_RESOURCE_GROUP}\`)"
+            echo "- **Execution Name:** \`${EXEC_NAME}\`"
+            echo "- **Trigger Event:** \`${{ github.event_name }}\`"
+            echo "- **Trigger Reason:** \`${{ steps.trigger.outputs.trigger_reason }}\`"
+            echo "- **Pending Valid Corrections:** \`${{ steps.trigger.outputs.pending_valid_count }}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
