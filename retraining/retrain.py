@@ -39,6 +39,7 @@ if str(PROJECT_ROOT) not in sys.path:
 
 from retraining.supabase_ingest import (
     ingest_supabase_into_parquets,
+    mark_runs_as_consumed,
     version_and_push_minidvc_snapshot,
 )
 from src.models.layout_retrieval import LayoutRetriever
@@ -333,8 +334,9 @@ def main() -> int:
     ingested_posters = 0
     ingested_elements = 0
     ingested_pids: list[int] = []
+    consumed_pairs: list[tuple[str, int]] = []
     if args.database_url and not args.skip_supabase_ingest:
-        ingested_posters, ingested_elements, ingested_pids = ingest_supabase_into_parquets(
+        ingested_posters, ingested_elements, ingested_pids, consumed_pairs = ingest_supabase_into_parquets(
             features_dir=args.features_dir,
             database_url=args.database_url,
             min_rating=args.supabase_min_rating,
@@ -522,6 +524,26 @@ def main() -> int:
         registered_model_id: str | None = None
         resolved_version: str | None = None
         render_triggered = False
+        champion_comparison: dict[str, Any] = {}
+
+        if not args.skip_clearml:
+            try:
+                prod_models = query_registered_models(
+                    project_name=DEFAULT_PROJECT_NAME,
+                    model_family=DEFAULT_MODEL_FAMILY,
+                    lifecycle_status="production",
+                )
+                if prod_models:
+                    champion_comparison = {
+                        "champion_model_id": prod_models[0].get("model_id"),
+                        "champion_name": prod_models[0].get("name"),
+                        "champion_version": prod_models[0].get("semantic_version"),
+                        "challenger_iou_mean": raw_eval.get("iou_mean"),
+                        "challenger_overlap_rate": raw_eval.get("unintended_overlap_rate"),
+                        "challenger_column_accuracy": raw_eval.get("column_accuracy"),
+                    }
+            except Exception as exc:
+                logger.warning("Could not query current production champion from ClearML: %s", exc)
 
         if gate_passed and not args.skip_clearml and not args.skip_register and clearml_task_id:
             resolved_version = resolve_semantic_version(args.semantic_version)
@@ -545,6 +567,16 @@ def main() -> int:
                 render_triggered = 200 <= resp.status_code < 300
                 logger.info("Render deploy hook HTTP %s (triggered=%s)", resp.status_code, render_triggered)
 
+        # Mark Supabase runs consumed ONLY after training + evaluation succeeded (idempotent, failure-safe)
+        marked_consumed = 0
+        if gate_passed and consumed_pairs and args.database_url and not args.skip_supabase_ingest:
+            marked_consumed = mark_runs_as_consumed(
+                database_url=args.database_url,
+                consumed_pairs=consumed_pairs,
+                dataset_snapshot=active_snapshot,
+                clearml_task_id=clearml_task_id,
+            )
+
         summary = {
             "status": "passed" if gate_passed else "gate_rejected",
             "trigger_reason": args.trigger_reason,
@@ -554,11 +586,13 @@ def main() -> int:
             "active_minidvc_snapshot": active_snapshot,
             "supabase_ingested_posters": ingested_posters,
             "supabase_ingested_elements": ingested_elements,
+            "supabase_marked_consumed": marked_consumed,
             "clearml_task_id": clearml_task_id,
             "registered_model_id": registered_model_id,
             "semantic_version": resolved_version,
             "gate_passed": gate_passed,
             "gate_reasons": gate_reasons,
+            "champion_vs_challenger": champion_comparison,
             "dev_raw_metrics": raw_eval,
             "dev_refined_metrics": ref_eval,
             "render_deploy_triggered": render_triggered,

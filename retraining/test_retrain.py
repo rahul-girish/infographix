@@ -11,6 +11,7 @@ from unittest.mock import patch
 import pandas as pd
 from sqlalchemy import create_engine, text
 
+from retraining.check_trigger import evaluate_trigger
 from retraining.retrain import (
     apply_drift_aware_train_sampling,
     check_quality_gate,
@@ -18,7 +19,9 @@ from retraining.retrain import (
 )
 from retraining.supabase_ingest import (
     compute_next_snapshot_name,
+    count_pending_valid_feedback,
     ingest_supabase_into_parquets,
+    mark_runs_as_consumed,
     version_and_push_minidvc_snapshot,
 )
 
@@ -159,10 +162,20 @@ class TestRetrainEntrypoint(unittest.TestCase):
                 )
             eng.dispose()
 
-            n_p, n_e, new_pids = ingest_supabase_into_parquets(fdir, database_url=db_url, min_rating=4)
+            # Before ingestion: trigger sees 1 valid pending correction (row 1); row 2 skipped
+            pre_trigger = evaluate_trigger(db_url, threshold=2, min_rating=4)
+            self.assertFalse(pre_trigger["should_retrain"])
+            self.assertEqual(pre_trigger["pending_valid_count"], 1)
+            self.assertTrue(evaluate_trigger(db_url, threshold=1, min_rating=4)["should_retrain"])
+
+            n_p, n_e, new_pids, consumed_pairs = ingest_supabase_into_parquets(fdir, database_url=db_url, min_rating=4)
             self.assertEqual(n_p, 1)
             self.assertEqual(n_e, 6)  # 7 Konva elements minus decorative header_background
             self.assertEqual(len(new_pids), 1)
+            self.assertEqual(len(consumed_pairs), 1)
+
+            # Failure-safe check: runs are NOT marked consumed until mark_runs_as_consumed() is called
+            self.assertEqual(count_pending_valid_feedback(db_url, min_rating=4)["pending_valid_count"], 1)
 
             # Verify schema parity, train-only split, and leak-free figure intrinsic aspect ratio
             p_after = pd.read_parquet(fdir / "posters.parquet")
@@ -176,9 +189,15 @@ class TestRetrainEntrypoint(unittest.TestCase):
             self.assertTrue(bool(fig_row["has_aspect_ratio"]))
             self.assertAlmostEqual(float(fig_row["intrinsic_aspect_ratio"]), 1.75, places=3)
 
-            # Re-running must deduplicate cleanly (0 new posters)
-            n_p2, n_e2, new_pids2 = ingest_supabase_into_parquets(fdir, database_url=db_url, min_rating=4)
-            self.assertEqual((n_p2, n_e2, new_pids2), (0, 0, []))
+            # Mark consumed -> pending drops to 0, re-running ingestion returns 0
+            marked = mark_runs_as_consumed(db_url, consumed_pairs, dataset_snapshot="v4", clearml_task_id="task_123")
+            self.assertEqual(marked, 1)
+            self.assertEqual(count_pending_valid_feedback(db_url, min_rating=4)["pending_valid_count"], 0)
+            # Idempotent second mark_runs_as_consumed inserts 0
+            self.assertEqual(mark_runs_as_consumed(db_url, consumed_pairs, dataset_snapshot="v4"), 0)
+
+            n_p2, n_e2, new_pids2, pairs2 = ingest_supabase_into_parquets(fdir, database_url=db_url, min_rating=4)
+            self.assertEqual((n_p2, n_e2, new_pids2, pairs2), (0, 0, [], []))
 
             # Verify minidvc snapshot + push invocation
             with patch("retraining.supabase_ingest.subprocess.run") as mock_run:

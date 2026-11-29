@@ -71,34 +71,117 @@ def compute_next_snapshot_name(base_snapshot: str, existing_snapshots: list[str]
     return f"{base_snapshot or 'hitl'}-{ts}"
 
 
+def ensure_consumed_runs_table(database_url: str) -> None:
+    """Create the idempotent retraining_consumed_runs tracking table if absent."""
+    engine = create_engine(database_url, pool_pre_ping=True)
+    try:
+        with engine.begin() as conn:
+            conn.execute(
+                text(
+                    """
+                    CREATE TABLE IF NOT EXISTS retraining_consumed_runs (
+                        run_id TEXT PRIMARY KEY,
+                        poster_id BIGINT NOT NULL,
+                        dataset_snapshot TEXT NOT NULL,
+                        clearml_task_id TEXT,
+                        consumed_at TEXT NOT NULL
+                    )
+                    """
+                )
+            )
+    finally:
+        engine.dispose()
+
+
+def mark_runs_as_consumed(
+    database_url: str,
+    consumed_pairs: list[tuple[str, int]],
+    dataset_snapshot: str,
+    clearml_task_id: str | None = None,
+) -> int:
+    """Persist consumed Supabase run_ids AFTER dataset versioning/retraining succeeds.
+
+    If a retraining execution fails before this call, feedback remains unconsumed and
+    will be retried on the next execution without data loss.
+    """
+    if not consumed_pairs:
+        return 0
+    ensure_consumed_runs_table(database_url)
+    now_iso = datetime.now(timezone.utc).isoformat()
+    engine = create_engine(database_url, pool_pre_ping=True)
+    inserted = 0
+    try:
+        with engine.begin() as conn:
+            for run_id, poster_id in consumed_pairs:
+                exists = conn.execute(
+                    text("SELECT 1 FROM retraining_consumed_runs WHERE run_id = :rid"),
+                    {"rid": str(run_id)},
+                ).first()
+                if exists is not None:
+                    continue
+                conn.execute(
+                    text(
+                        """
+                        INSERT INTO retraining_consumed_runs
+                            (run_id, poster_id, dataset_snapshot, clearml_task_id, consumed_at)
+                        VALUES (:rid, :pid, :snap, :tid, :ts)
+                        """
+                    ),
+                    {
+                        "rid": str(run_id),
+                        "pid": int(poster_id),
+                        "snap": str(dataset_snapshot),
+                        "tid": str(clearml_task_id) if clearml_task_id else None,
+                        "ts": now_iso,
+                    },
+                )
+                inserted += 1
+    finally:
+        engine.dispose()
+    logger.info("Marked %d Supabase runs as consumed (snapshot=%s).", inserted, dataset_snapshot)
+    return inserted
+
+
 def fetch_approved_supabase_runs(
     database_url: str,
     min_rating: int = 4,
     include_edited: bool = True,
     include_exported: bool = False,
+    unconsumed_only: bool = True,
     limit: int = 500,
 ) -> list[dict[str, Any]]:
     """Query Supabase/PostgreSQL (or SQLite) `generation_runs` for user-approved posters."""
+    if unconsumed_only:
+        ensure_consumed_runs_table(database_url)
+
     engine = create_engine(database_url, pool_pre_ping=True)
     conditions: list[str] = []
     params: dict[str, Any] = {"limit": int(limit)}
 
     if include_edited:
-        conditions.append("(was_edited = TRUE AND edited_layout IS NOT NULL)")
+        conditions.append("(g.was_edited = TRUE AND g.edited_layout IS NOT NULL)")
     if min_rating > 0:
-        conditions.append("(feedback_rating IS NOT NULL AND feedback_rating >= :min_rating)")
+        conditions.append("(g.feedback_rating IS NOT NULL AND g.feedback_rating >= :min_rating)")
         params["min_rating"] = int(min_rating)
     if not conditions:
         conditions.append("1 = 1")
 
-    where_clause = " OR ".join(conditions)
+    approval_clause = " OR ".join(conditions)
+    consumed_join = (
+        "LEFT JOIN retraining_consumed_runs c ON CAST(g.id AS TEXT) = c.run_id"
+        if unconsumed_only
+        else ""
+    )
+    unconsumed_clause = "AND c.run_id IS NULL" if unconsumed_only else ""
+
     query = text(
         f"""
-        SELECT id, orientation, request_features, generated_layout, edited_layout,
-               was_edited, exported_formats, feedback_rating
-        FROM generation_runs
-        WHERE {where_clause}
-        ORDER BY updated_at DESC
+        SELECT g.id, g.orientation, g.request_features, g.generated_layout, g.edited_layout,
+               g.was_edited, g.exported_formats, g.feedback_rating
+        FROM generation_runs g
+        {consumed_join}
+        WHERE ({approval_clause}) {unconsumed_clause}
+        ORDER BY g.updated_at DESC
         LIMIT :limit
         """
     )
@@ -109,24 +192,57 @@ def fetch_approved_supabase_runs(
             result = conn.execute(query, params)
             for r in result.mappings():
                 exported = _parse_json_field(r.get("exported_formats"), [])
-                if include_exported or True:
-                    rows.append(
-                        {
-                            "id": str(r["id"]),
-                            "orientation": str(r.get("orientation") or "landscape"),
-                            "request_features": _parse_json_field(r.get("request_features"), {}),
-                            "generated_layout": _parse_json_field(r.get("generated_layout"), {}),
-                            "edited_layout": _parse_json_field(r.get("edited_layout"), None),
-                            "was_edited": bool(r.get("was_edited", False)),
-                            "exported_formats": exported,
-                            "feedback_rating": r.get("feedback_rating"),
-                        }
-                    )
+                rows.append(
+                    {
+                        "id": str(r["id"]),
+                        "orientation": str(r.get("orientation") or "landscape"),
+                        "request_features": _parse_json_field(r.get("request_features"), {}),
+                        "generated_layout": _parse_json_field(r.get("generated_layout"), {}),
+                        "edited_layout": _parse_json_field(r.get("edited_layout"), None),
+                        "was_edited": bool(r.get("was_edited", False)),
+                        "exported_formats": exported,
+                        "feedback_rating": r.get("feedback_rating"),
+                    }
+                )
     finally:
         engine.dispose()
 
-    logger.info("Fetched %d approved runs from Supabase generation_runs.", len(rows))
+    logger.info(
+        "Fetched %d approved runs from Supabase generation_runs (unconsumed_only=%s).",
+        len(rows),
+        unconsumed_only,
+    )
     return rows
+
+
+def count_pending_valid_feedback(
+    database_url: str,
+    min_rating: int = 4,
+    include_edited: bool = True,
+    limit: int = 500,
+) -> dict[str, Any]:
+    """Count valid, unconsumed human-approved runs ready for retraining ingestion."""
+    runs = fetch_approved_supabase_runs(
+        database_url=database_url,
+        min_rating=min_rating,
+        include_edited=include_edited,
+        unconsumed_only=True,
+        limit=limit,
+    )
+    valid_count = 0
+    invalid_count = 0
+    for run in runs:
+        pid = deterministic_poster_id_from_run_id(run["id"])
+        e_rows, img_row = _extract_run_elements_and_image(run, poster_id=pid, start_element_id=1)
+        if e_rows and img_row is not None:
+            valid_count += 1
+        else:
+            invalid_count += 1
+    return {
+        "pending_valid_count": valid_count,
+        "pending_invalid_skipped": invalid_count,
+        "total_candidates_checked": len(runs),
+    }
 
 
 def _extract_run_elements_and_image(
@@ -298,11 +414,14 @@ def ingest_supabase_into_parquets(
     include_edited: bool = True,
     include_exported: bool = False,
     limit: int = 500,
-) -> tuple[int, int, list[int]]:
-    """Fetch approved Supabase posters, compute full canonical features, and merge into train split.
+) -> tuple[int, int, list[int], list[tuple[str, int]]]:
+    """Fetch approved, unconsumed Supabase posters, compute full canonical features, and merge into train split.
+
+    Does NOT mark runs as consumed yet; caller should invoke `mark_runs_as_consumed(...)`
+    only after dataset versioning / retraining succeeds.
 
     Returns:
-        (num_new_posters, num_new_elements, list_of_new_poster_ids)
+        (num_new_posters, num_new_elements, list_of_new_poster_ids, list_of_(run_id, poster_id)_pairs)
     """
     posters_path = features_dir / "posters.parquet"
     elements_path = features_dir / "elements.parquet"
@@ -317,14 +436,16 @@ def ingest_supabase_into_parquets(
         min_rating=min_rating,
         include_edited=include_edited,
         include_exported=include_exported,
+        unconsumed_only=True,
         limit=limit,
     )
     if not runs:
-        return 0, 0, []
+        return 0, 0, [], []
 
     new_elem_rows: list[dict[str, Any]] = []
     new_img_rows: list[dict[str, Any]] = []
     new_pids: list[int] = []
+    consumed_pairs: list[tuple[str, int]] = []
 
     for run in runs:
         pid = deterministic_poster_id_from_run_id(run["id"])
@@ -336,11 +457,12 @@ def ingest_supabase_into_parquets(
         new_elem_rows.extend(e_rows)
         new_img_rows.append(img_row)
         new_pids.append(pid)
+        consumed_pairs.append((str(run["id"]), int(pid)))
         next_eid += len(e_rows)
 
     if not new_elem_rows or not new_img_rows:
         logger.info("No new un-ingested approved Supabase posters found.")
-        return 0, 0, []
+        return 0, 0, [], []
 
     new_elements_df = pd.DataFrame(new_elem_rows)
     new_images_df = pd.DataFrame(new_img_rows)
@@ -407,7 +529,7 @@ def ingest_supabase_into_parquets(
         len(new_elements_df),
         features_dir,
     )
-    return len(new_pids), len(new_elements_df), new_pids
+    return len(new_pids), len(new_elements_df), new_pids, consumed_pairs
 
 
 def version_and_push_minidvc_snapshot(
