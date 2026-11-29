@@ -59,7 +59,7 @@ jobs:
       - name: Install trigger checker dependencies
         run: |
           uv venv --clear .venv
-          uv pip install sqlalchemy psycopg2-binary numpy pandas scipy
+          uv pip install sqlalchemy psycopg2-binary numpy pandas scipy pyyaml
 
       - name: Evaluate retraining trigger condition
         id: trigger
