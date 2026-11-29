@@ -1,0 +1,42 @@
+# Git & Python environments / caches
+.git
+.gitignore
+.venv
+venv
+__pycache__
+**/__pycache__
+*.pyc
+*.pyo
+.pytest_cache
+.mypy_cache
+.ruff_cache
+.ipynb_checkpoints
+.DS_Store
+
+# Local secrets & environment files (never upload to Azure ACR or Docker context)
+.env
+.env.*
+**/.env
+**/.env.*
+!.env.example
+!**/.env.example
+.mydvc/credentials
+.mydvc/objects/
+.mydvc/tmp/
+
+# Large local datasets, model checkpoints, notebooks, and outputs
+data/
+outputs/
+models/
+notebooks/
+docs/
+*.pt
+*.pth
+*.joblib
+*.parquet
+*.pdf
+*.png
+*.jpg
+*.jpeg
+*.zip
+*.tar.gz
