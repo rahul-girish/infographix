@@ -1333,3 +1333,174 @@ a { color: inherit; }
     display: none;
   }
 }
+
+/* MLOps Governance Status Pill, Sidebar Card & Editor Provenance */
+.gov-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 650;
+  border: 1px solid #d7e5df;
+  background: #f0fdf4;
+  color: #166534;
+}
+
+.gov-status-pill.gov-policies_active,
+.gov-status-pill.gov-uninitialized {
+  border-color: #dce3f9;
+  background: #f3f6ff;
+  color: #3650b8;
+}
+
+.gov-status-pill.gov-degraded {
+  border-color: #fed7aa;
+  background: #fff7ed;
+  color: #9a3412;
+}
+
+.gov-sidebar-card {
+  margin-bottom: 14px;
+}
+
+.gov-summary-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 10px 0 12px;
+}
+
+.gov-summary-chips span {
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: #f2f5fc;
+  border: 1px solid #e3e8f4;
+  color: #4b5a74;
+  font-size: 10px;
+  font-weight: 650;
+}
+
+.gov-models-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.gov-model-row {
+  padding: 9px 11px;
+  border: 1px solid #e7ebf4;
+  border-radius: 9px;
+  background: #fafbfe;
+}
+
+.gov-model-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.gov-model-top strong {
+  font-size: 11.5px;
+  color: #24324a;
+}
+
+.gov-stage-badge {
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 9.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+  background: #eef2ff;
+  color: #4338ca;
+}
+
+.gov-stage-badge.stage-production.comp-compliant {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+.gov-stage-badge.comp-non_compliant {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+.gov-stage-badge.stage-unregistered {
+  background: #f1f5f9;
+  color: #64748b;
+}
+
+.gov-model-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 5px;
+  font-size: 10px;
+  color: #67748b;
+}
+
+.gov-model-meta span {
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: #fff;
+  border: 1px solid #e9edf5;
+}
+
+.gov-model-empty {
+  display: block;
+  margin-top: 4px;
+  font-size: 10.5px;
+  color: #8793a8;
+}
+
+.gov-run-badge {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #ecfdf5;
+  color: #15803d;
+  font-weight: 650;
+}
+
+.gov-fallback-badge {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #fff7ed;
+  color: #c2410c;
+  font-weight: 650;
+}
+
+.editor-gov-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  background: #f3f6fc;
+  border: 1px solid #e1e7f3;
+  color: #485874;
+  white-space: nowrap;
+}
+
+.editor-gov-pill.is-governed {
+  background: #f0fdf4;
+  border-color: #bbf7d0;
+  color: #166534;
+}
+
+.editor-gov-pill.is-fallback {
+  background: #fff7ed;
+  border-color: #fed7aa;
+  color: #9a3412;
+}
+
+@media (max-width: 760px) {
+  .gov-status-pill,
+  .editor-gov-pill {
+    display: none;
+  }
+}

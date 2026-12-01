@@ -973,6 +973,146 @@ class GovernanceModuleTestCase(unittest.TestCase):
             self.assertIn("generation_runs", tables_after)
             eng2.dispose()
 
+    # 11. Live ClearML REST Adapter, OpenAPI Security Schemes, Health Summary & Runtime Drift Fallback
+    def test_live_clearml_rest_adapter_health_summary_and_runtime_fallback(self) -> None:
+        from unittest.mock import MagicMock, patch
+        from backend.app.governance.adapters.clearml_adapter import LiveClearMLRegistryAdapter
+
+        # OpenAPI spec exposes GovernanceServiceToken and GovernanceBearerAuth for Swagger Authorize UI
+        openapi = self.client.get("/openapi.json").json()
+        sec_schemes = (openapi.get("components") or {}).get("securitySchemes") or {}
+        self.assertIn("GovernanceServiceToken", sec_schemes)
+        self.assertIn("GovernanceBearerAuth", sec_schemes)
+
+        # LiveClearMLRegistryAdapter verifies SHA-256 and syncs tags via pure REST requests
+        adapter = LiveClearMLRegistryAdapter(
+            api_host="https://api.clear.ml",
+            access_key="ak-test",
+            secret_key="sk-test",
+        )
+        expected_sha = "5" * 64
+        mock_login = MagicMock(status_code=200)
+        mock_login.json.return_value = {"data": {"token": "clearml-jwt"}}
+
+        mock_get = MagicMock(status_code=200)
+        mock_get.json.return_value = {
+            "meta": {"result_code": 200},
+            "data": {
+                "model": {
+                    "id": "cml-live-1",
+                    "tags": ["family:poster_layout_generator", "stage:candidate"],
+                    "uri": "https://files.clear.ml/m.zip",
+                    "metadata": {
+                        "checkpoint_sha256": {"key": "checkpoint_sha256", "type": "str", "value": expected_sha},
+                        "lifecycle_status": {"key": "lifecycle_status", "type": "str", "value": "candidate"},
+                    },
+                }
+            },
+        }
+        mock_ok = MagicMock(status_code=200)
+        mock_ok.json.return_value = {"meta": {"result_code": 200}, "data": {}}
+
+        with patch("requests.get", return_value=mock_login), patch(
+            "requests.post", side_effect=[mock_get, mock_get, mock_ok, mock_ok]
+        ) as mock_post:
+            ver = adapter.verify_model_artifact(clearml_model_id="cml-live-1", expected_sha256=expected_sha)
+            self.assertTrue(ver.verified)
+            self.assertFalse(ver.is_mock)
+
+            sync_res = adapter.sync_lifecycle_status(
+                clearml_model_id="cml-live-1",
+                target_status="production",
+                model_family="poster_layout_generator",
+            )
+            self.assertTrue(sync_res.verified)
+            self.assertIn("stage:production", sync_res.details["tags"])
+            self.assertNotIn("stage:candidate", sync_res.details["tags"])
+            self.assertEqual(mock_post.call_count, 4)
+
+        # Promote a neural generator to production -> /api/v1/health reports overall_status='compliant'
+        ds_id = self._register_sample_dataset("3.1.0")
+        m_gen = self._register_sample_model(ds_id, version="0.9.0", val_iou=0.34)
+        self.client.post(
+            f"/api/v1/governance/models/{m_gen['id']}/promote-staging",
+            headers=self._headers("tok-eng"),
+            json={"reason": "Stage v0.9.0"},
+        )
+        app_req = self.client.post(
+            f"/api/v1/governance/models/{m_gen['id']}/approval-requests",
+            headers=self._headers("tok-eng"),
+            json={"target_stage": "production", "request_type": "promotion", "reason": "Prod v0.9.0"},
+        ).json()
+        self.client.post(
+            f"/api/v1/governance/approval-requests/{app_req['id']}/decide",
+            headers=self._headers("tok-rev"),
+            json={"decision": "approved", "comment": "Approved for runtime test"},
+        )
+        self.client.post(
+            f"/api/v1/governance/models/{m_gen['id']}/promote-production",
+            headers=self._headers("tok-admin"),
+            json={"reason": "Promote v0.9.0"},
+        )
+
+        with patch("backend.app.services.layout_pipeline.layout_pipeline.status", return_value={"status": "ready"}):
+            h_ok = self.client.get("/api/v1/health").json()
+        self.assertEqual(h_ok["governance"]["overall_status"], "compliant")
+        self.assertEqual(
+            h_ok["governance"]["production_models"]["poster_layout_generator"]["semantic_version"],
+            "0.9.0",
+        )
+
+        # Trigger critical drift -> /api/v1/health becomes 'degraded' and POST /api/v1/generate falls back neural -> adaptation
+        crit = MockDriftAdapter.build_sample_drift_payload(
+            model_id=m_gen["id"], monitoring_run_id="runtime-crit-001", drift_status="critical"
+        )
+        self.client.post("/api/v1/governance/drift-events", headers=self._headers("tok-eng"), json=crit)
+
+        with patch("backend.app.services.layout_pipeline.layout_pipeline.status", return_value={"status": "ready"}):
+            h_deg = self.client.get("/api/v1/health").json()
+        self.assertEqual(h_deg["governance"]["overall_status"], "degraded")
+
+        def _fake_generate(req_payload):
+            return {
+                "engine": req_payload.engine,
+                "modelName": "poster_layout_retriever+layout_adapter",
+                "modelVersion": "2.1.0",
+                "retrievedTemplateId": "12345",
+                "candidateTemplates": [],
+                "generationMetrics": {"latency_ms": 50.0},
+                "requestFeatures": {},
+                "poster": {
+                    "id": "p-1",
+                    "title": req_payload.title,
+                    "width": 1000,
+                    "height": 700,
+                    "orientation": "landscape",
+                    "background": "#ffffff",
+                    "accentColor": "#3458e8",
+                    "columns": 2,
+                    "elements": [],
+                    "updatedAt": "2026-12-01T00:00:00Z",
+                },
+            }
+
+        with patch("backend.app.services.layout_pipeline.layout_pipeline.generate_poster", side_effect=_fake_generate):
+            gen_resp = self.client.post(
+                "/api/v1/generate",
+                json={
+                    "title": "Runtime Fallback Verification Poster",
+                    "authors": "R. Author",
+                    "orientation": "landscape",
+                    "engine": "neural",
+                    "blocks": [{"id": "s1", "type": "section", "heading": "Intro", "text": "Sample text."}],
+                },
+            )
+        self.assertEqual(gen_resp.status_code, 201, gen_resp.text)
+        gen_body = gen_resp.json()
+        self.assertEqual(gen_body["engine"], "adaptation")
+        gov_prov = gen_body["generationMetrics"]["governance"]
+        self.assertTrue(gov_prov["fallback_triggered"])
+        self.assertEqual(gov_prov["requested_engine"], "neural")
+        self.assertEqual(gov_prov["effective_engine"], "adaptation")
+
 
 if __name__ == "__main__":
     unittest.main()

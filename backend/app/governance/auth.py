@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from typing import Callable, Optional
 
 from fastapi import Depends, Header, Request
+from fastapi.security import APIKeyHeader, HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
 from backend.app.db.session import get_db
@@ -108,13 +109,28 @@ def _resolve_db_role(db: Session, actor_id: str) -> Optional[str]:
     return None
 
 
+_governance_api_key_scheme = APIKeyHeader(
+    name="X-Governance-Token",
+    auto_error=False,
+    scheme_name="GovernanceServiceToken",
+    description="Scoped governance service token (e.g. admin, reviewer, ml_engineer, viewer).",
+)
+_governance_bearer_scheme = HTTPBearer(
+    auto_error=False,
+    scheme_name="GovernanceBearerAuth",
+    description="HS256 Bearer JWT or scoped service token.",
+)
+
+
 def get_current_actor(
     request: Request,
-    authorization: Optional[str] = Header(default=None),
-    x_governance_token: Optional[str] = Header(default=None),
-    x_actor_id: Optional[str] = Header(default=None),
-    x_actor_role: Optional[str] = Header(default=None),
-    x_correlation_id: Optional[str] = Header(default=None),
+    api_key_token: Optional[str] = Depends(_governance_api_key_scheme),
+    bearer_creds: Optional[HTTPAuthorizationCredentials] = Depends(_governance_bearer_scheme),
+    authorization: Optional[str] = Header(default=None, include_in_schema=False),
+    x_governance_token: Optional[str] = Header(default=None, include_in_schema=False),
+    x_actor_id: Optional[str] = Header(default=None, include_in_schema=False),
+    x_actor_role: Optional[str] = Header(default=None, include_in_schema=False),
+    x_correlation_id: Optional[str] = Header(default=None, include_in_schema=False),
     db: Session = Depends(get_db),
 ) -> ActorContext:
     """Resolve authenticated actor from Service Token, Bearer JWT, or explicit dev-mode headers."""
@@ -122,8 +138,11 @@ def get_current_actor(
     request.state.correlation_id = correlation_id
 
     token: Optional[str] = None
-    if x_governance_token and x_governance_token.strip():
-        token = x_governance_token.strip()
+    effective_gov_token = api_key_token or x_governance_token
+    if effective_gov_token and effective_gov_token.strip():
+        token = effective_gov_token.strip()
+    elif bearer_creds and bearer_creds.credentials and bearer_creds.credentials.strip():
+        token = bearer_creds.credentials.strip()
     elif authorization and authorization.strip().lower().startswith("bearer "):
         token = authorization.strip()[7:].strip()
 

@@ -90,6 +90,10 @@ class Settings(BaseSettings):
     GITHUB_REPO: str = "rahul-girish/infographix"
     ALERT_RETRAIN_COOLDOWN_SECONDS: float = 3600.0
 
+    # Optional MLOps Governance live drift event forwarding
+    GOV_API_URL: Optional[str] = None
+    GOV_DRIFT_TOKEN: Optional[str] = None
+
     CORS_ORIGINS: List[str] = ["*"]
 
     model_config = SettingsConfigDict(

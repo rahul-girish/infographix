@@ -27,9 +27,17 @@ class GovernanceSettings(BaseSettings):
 
     # ClearML registry adapter mode:
     # - "mock": offline deterministic adapter (safe default when ClearML keys are unset)
-    # - "clearml": delegates to src.registry.clearml_registry
+    # - "clearml": verifies SHA-256 & syncs stage tags against ClearML Cloud REST API
     GOV_CLEARML_MODE: Literal["mock", "clearml"] = "mock"
     GOV_CLEARML_PROJECT_NAME: str = "Infographix"
+    CLEARML_API_HOST: str = "https://api.clear.ml"
+    CLEARML_API_ACCESS_KEY: str = ""
+    CLEARML_API_SECRET_KEY: str = ""
+
+    # Runtime compliance enforcement on public POST /api/v1/generate:
+    # When True, automatically falls back from neural -> adaptation if the active governed
+    # neural model is non_compliant or in critical drift.
+    GOV_ENFORCE_RUNTIME_COMPLIANCE: bool = True
 
     # Auto-seed default governance policies on FastAPI lifespan startup if missing
     GOV_SEED_DEFAULT_POLICIES: bool = True

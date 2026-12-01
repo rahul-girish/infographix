@@ -61,6 +61,8 @@ jobs:
       RENDER_SERVICE_ID: ${{ secrets.RENDER_SERVICE_ID }}
       RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
       RENDER_SERVICE_URL: ${{ secrets.RENDER_SERVICE_URL }}
+      GOV_API_URL: ${{ secrets.GOV_API_URL }}
+      GOV_PROMOTE_TOKEN: ${{ secrets.GOV_PROMOTE_TOKEN }}
       UV_VENV_CLEAR: "1"
     steps:
       - name: Checkout repository
@@ -88,6 +90,69 @@ jobs:
           uv venv --clear .venv
           uv pip install --index-url https://download.pytorch.org/whl/cpu "torch>=2.3.0"
           uv pip install -r inference_service/requirements.txt
+
+      - name: Verify MLOps Governance Promotion Gate
+        if: ${{ env.GOV_API_URL != '' && env.GOV_PROMOTE_TOKEN != '' }}
+        run: |
+          .venv/bin/python - <<'EOF'
+          import os
+          import sys
+          import requests
+
+          gov_url = os.environ["GOV_API_URL"].strip().rstrip("/")
+          token = os.environ["GOV_PROMOTE_TOKEN"].strip()
+          headers = {"X-Governance-Token": token, "Content-Type": "application/json"}
+          family = os.environ["INPUT_MODEL_FAMILY"].strip()
+          model_id_in = os.environ["INPUT_MODEL_ID"].strip()
+          sem_ver_in = os.environ["INPUT_SEMANTIC_VERSION"].strip().lstrip("vV")
+          target_stage = os.environ["INPUT_TARGET_STAGE"].strip()
+
+          resp = requests.get(f"{gov_url}/models", params={"model_family": family}, headers=headers, timeout=30)
+          resp.raise_for_status()
+          match = next(
+              (
+                  m for m in resp.json()
+                  if (model_id_in and m["clearml_model_id"] == model_id_in)
+                  or (sem_ver_in and m["semantic_version"] == sem_ver_in)
+              ),
+              None,
+          )
+          if match is None:
+              print(f"::error::Model not registered in MLOps Governance ({family} id={model_id_in} ver={sem_ver_in}).")
+              sys.exit(1)
+
+          gov_model_id = match["id"]
+          if target_stage == "staging" and match["lifecycle_status"] == "candidate":
+              r_stg = requests.post(
+                  f"{gov_url}/models/{gov_model_id}/promote-staging",
+                  headers=headers,
+                  json={"reason": "CI/CD automated staging promotion"},
+                  timeout=30,
+              )
+              if r_stg.status_code >= 400:
+                  print(f"::error::Governance staging promotion blocked: {r_stg.text}")
+                  sys.exit(1)
+              print(f"Governance promoted {match['model_name']} -> staging")
+          elif target_stage == "production" and match["lifecycle_status"] != "production":
+              gate = requests.get(f"{gov_url}/models/{gov_model_id}/promotion-gate", headers=headers, timeout=30)
+              gate.raise_for_status()
+              gate_data = gate.json()
+              if not gate_data.get("eligible"):
+                  print(f"::error::Governance production gate blocked promotion: {gate_data.get('blocking_reasons')}")
+                  sys.exit(1)
+              r_prod = requests.post(
+                  f"{gov_url}/models/{gov_model_id}/promote-production",
+                  headers=headers,
+                  json={"reason": "CI/CD verified production promotion"},
+                  timeout=30,
+              )
+              if r_prod.status_code >= 400:
+                  print(f"::error::Governance production promotion failed: {r_prod.text}")
+                  sys.exit(1)
+              print(f"Governance promoted {match['model_name']} -> production")
+          else:
+              print(f"Governance confirmed {match['model_name']} already in stage '{match['lifecycle_status']}'.")
+          EOF
 
       - name: Verify bundle integrity & promote model in ClearML
         run: |

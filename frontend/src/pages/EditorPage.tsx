@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import {
+  AlertTriangle,
   ArrowLeft,
   Check,
   Download,
@@ -13,6 +14,7 @@ import {
   Redo2,
   RefreshCw,
   Save,
+  ShieldCheck,
   Sliders,
   Star,
   Undo2,
@@ -24,7 +26,7 @@ import { RegenerateModal } from "../components/editor/RegenerateModal";
 import { postersService } from "../services/posters";
 import { useDraftStore } from "../stores/draftStore";
 import { useEditorStore } from "../stores/editorStore";
-import type { GenerationRun, PosterElement } from "../types";
+import type { GenerationRun, PosterElement, RunGovernanceProvenance } from "../types";
 
 type MobileDrawerTab = null | "add" | "layers" | "inspect";
 
@@ -311,6 +313,36 @@ export default function EditorPage() {
           <span />
           {saveLabel}
         </span>
+
+        {run && (() => {
+          const runGov = run.generationMetrics?.governance as RunGovernanceProvenance | undefined;
+          const isFallback = Boolean(runGov?.fallback_triggered);
+          const isGoverned = Boolean(runGov?.governed);
+          const tooltipParts = [
+            `Engine: ${run.engine} (${run.modelName} v${run.modelVersion})`,
+            isGoverned
+              ? `Governance: ${runGov?.lifecycle_status} • ${runGov?.compliance_status} (drift: ${runGov?.drift_status || "unknown"})`
+              : "Governance: policy guard active",
+            runGov?.dataset_version ? `Dataset: ${runGov.dataset_version}` : "",
+            runGov?.fallback_reason || "",
+          ].filter(Boolean);
+          return (
+            <span
+              className={`editor-gov-pill ${isFallback ? "is-fallback" : isGoverned ? "is-governed" : ""}`}
+              title={tooltipParts.join(" | ")}
+            >
+              {isFallback ? <AlertTriangle size={12} /> : <ShieldCheck size={12} />}
+              <span>
+                {run.engine} v{run.modelVersion}
+                {isFallback
+                  ? " • Drift Fallback"
+                  : isGoverned
+                    ? ` • ${runGov?.compliance_status === "compliant" ? "Compliant" : runGov?.lifecycle_status}`
+                    : ""}
+              </span>
+            </span>
+          );
+        })()}
 
         <div className="editor-top-actions">
           <button
