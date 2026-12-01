@@ -62,3 +62,6 @@ clearml.conf
 /CODEBASE_*.md
 
 .azure-build-context/
+
+# MkDocs build output
+/site/

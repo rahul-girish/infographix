@@ -1,0 +1,89 @@
+site_name: Infographix Documentation
+site_description: Technical and MLOps reference for Infographix, an AI-powered scientific poster generation platform.
+site_url: https://rahul-girish.github.io/infographix/
+repo_name: rahul-girish/infographix
+repo_url: https://github.com/rahul-girish/infographix
+edit_uri: edit/main/docs/
+
+theme:
+  name: material
+  language: en
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: indigo
+      accent: teal
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: indigo
+      accent: teal
+      toggle:
+        icon: material/brightness-4
+        name: Switch to light mode
+  features:
+    - navigation.tabs
+    - navigation.sections
+    - navigation.expand
+    - navigation.top
+    - navigation.indexes
+    - search.suggest
+    - search.highlight
+    - content.code.copy
+    - content.code.annotate
+    - content.action.edit
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - def_list
+  - footnotes
+  - md_in_html
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.details
+  - pymdownx.highlight:
+      anchor_linenums: true
+      line_spans: __span
+      pygments_lang_class: true
+  - pymdownx.inlinehilite
+  - pymdownx.snippets
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+  - pymdownx.tabbed:
+      alternate_style: true
+
+plugins:
+  - search
+
+nav:
+  - Home: index.md
+  - Getting Started:
+      - Quickstart: getting-started/quickstart.md
+      - Configuration & Env Vars: getting-started/configuration.md
+  - Architecture:
+      - System Overview: architecture/overview.md
+      - Database & Migrations: architecture/database.md
+  - Services:
+      - Backend API: services/backend-api.md
+      - Inference Service: services/inference-service.md
+      - Frontend Web App: services/frontend.md
+  - ML Pipeline:
+      - Features & Data: ml-pipeline/features-and-data.md
+      - Retrieval & Clustering: ml-pipeline/retrieval-and-clustering.md
+      - Neural Layout Model: ml-pipeline/neural-layout.md
+      - Adaptation & Rendering: ml-pipeline/adaptation-and-rendering.md
+  - MLOps:
+      - Model Registry & Versioning: mlops/model-registry-versioning.md
+      - Governance Control Plane: mlops/governance.md
+      - Monitoring & Drift Detection: mlops/monitoring-and-drift.md
+      - Retraining & CI/CD: mlops/retraining-and-cicd.md
+  - Operations:
+      - Deployment Guide: operations/deployment.md
+      - Testing Guide: operations/testing.md
