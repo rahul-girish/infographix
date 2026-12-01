@@ -1,5 +1,6 @@
 import { apiClient } from "./apiClient";
 import type {
+  BackendHealthResponse,
   GenerationRun,
   GenerationRunSummary,
   PosterDocument,
@@ -7,6 +8,11 @@ import type {
 } from "../types";
 
 export const postersService = {
+  async getHealth(): Promise<BackendHealthResponse> {
+    const res = await apiClient.get<BackendHealthResponse>("/v1/health");
+    return res.data;
+  },
+
   async generate(payload: PosterGenerateRequest): Promise<GenerationRun> {
     const res = await apiClient.post<GenerationRun>("/v1/generate", payload);
     return res.data;

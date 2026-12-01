@@ -34,7 +34,7 @@ async def lifespan(app: FastAPI):
             PolicyService.ensure_default_policies(db)
         finally:
             db.close()
-    yield
+
     keepalive: PeerKeepAlive | None = None
     if (
         settings.KEEPALIVE_ENABLED

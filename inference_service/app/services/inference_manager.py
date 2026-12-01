@@ -293,6 +293,8 @@ class InferenceManager:
 
         self._first_neural_profiled = False
         self._first_adaptation_profiled = False
+        self._drift_report_lock = threading.Lock()
+        self._last_reported_drift_status: str | None = None
 
     def initialize(self, settings: Settings) -> None:
         """Load ClearML retriever and neural model at startup; defer adaptation data unless configured eager."""
@@ -307,6 +309,7 @@ class InferenceManager:
             self.data_status = DataDependencyStatus(ready=False, source="not_loaded")
             self._first_neural_profiled = False
             self._first_adaptation_profiled = False
+            self._last_reported_drift_status = None
 
             try:
                 self.memory_tracker.record("dependencies_imported")
@@ -1332,6 +1335,7 @@ class InferenceManager:
                 )
                 if self.metrics is not None:
                     self.metrics.update_drift_metrics(drift_snap)
+                self._maybe_report_drift_to_governance(drift_snap, engine=engine)
 
         konva_elements = self._to_konva_elements(
             raw_elements=validated_elements,
@@ -1391,3 +1395,93 @@ class InferenceManager:
             },
             "layout": layout_doc,
         }
+
+    def _maybe_report_drift_to_governance(
+        self,
+        drift_snap: dict[str, Any],
+        *,
+        engine: str,
+    ) -> None:
+        """Non-blockingly report drift status transitions to the Governance API when configured."""
+        if not drift_snap.get("ready") or self._settings is None:
+            return
+
+        token = (self._settings.GOV_DRIFT_TOKEN or "").strip()
+        base_gov_url = (self._settings.GOV_API_URL or "").strip().rstrip("/")
+        if not base_gov_url and self._settings.BACKEND_SERVICE_URL:
+            base_gov_url = f"{self._settings.BACKEND_SERVICE_URL.strip().rstrip('/')}/api/v1/governance"
+        if not token or not base_gov_url:
+            return
+
+        overall_psi = float(drift_snap.get("overall_psi", 0.0))
+        psi_crit = float(drift_snap.get("psi_threshold", 0.20))
+        if drift_snap.get("alert_active") or overall_psi >= psi_crit:
+            gov_status = "critical"
+        elif overall_psi >= 0.10:
+            gov_status = "warning"
+        else:
+            gov_status = "none"
+
+        with self._drift_report_lock:
+            prev = self._last_reported_drift_status
+            if prev == gov_status:
+                return
+            self._last_reported_drift_status = gov_status
+            # Avoid emitting a startup 'none' event before any warning/critical transition occurs
+            if prev is None and gov_status == "none":
+                return
+
+        target_info = (
+            self.neural_info
+            if engine == "neural" and self.neural_info is not None
+            else self.retriever_info
+        )
+        if target_info is None:
+            return
+
+        now_iso = datetime.now(timezone.utc).isoformat()
+        payload = {
+            "model_family": target_info.model_family,
+            "semantic_version": target_info.semantic_version,
+            "monitoring_run_id": f"live-drift-{target_info.model_family}-{uuid.uuid4().hex[:12]}",
+            "monitoring_window": f"rolling-{drift_snap.get('window_samples', 0)}/{drift_snap.get('window_size', 100)}",
+            "drift_status": gov_status,
+            "drift_metrics": {
+                "overall_psi": overall_psi,
+                "orientation_shift": float(drift_snap.get("orientation_shift", 0.0)),
+                "features": drift_snap.get("features", {}),
+            },
+            "threshold_config": {
+                "psi_warning": 0.10,
+                "psi_critical": psi_crit,
+                "min_samples": int(drift_snap.get("min_samples", 10)),
+            },
+            "detected_at": now_iso,
+            "is_mock": False,
+        }
+
+        threading.Thread(
+            target=self._dispatch_governance_drift_event,
+            args=(f"{base_gov_url}/drift-events", token, payload),
+            daemon=True,
+        ).start()
+
+    @staticmethod
+    def _dispatch_governance_drift_event(url: str, token: str, payload: dict[str, Any]) -> None:
+        import urllib.request
+
+        try:
+            body = json.dumps(payload).encode("utf-8")
+            req = urllib.request.Request(
+                url,
+                data=body,
+                headers={
+                    "Content-Type": "application/json",
+                    "X-Governance-Token": token,
+                },
+                method="POST",
+            )
+            with urllib.request.urlopen(req, timeout=5.0) as resp:
+                resp.read()
+        except Exception as exc:
+            logger.warning("Governance drift event report skipped (%s): %s", url, exc)

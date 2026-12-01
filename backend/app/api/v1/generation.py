@@ -9,6 +9,10 @@ from sqlalchemy import desc
 from sqlalchemy.orm import Session
 
 from backend.app.db.session import get_db
+from backend.app.governance.services.runtime_bridge import (
+    attach_run_governance_provenance,
+    resolve_generation_governance,
+)
 from backend.app.models.generation_run import GenerationRun
 from backend.app.schemas.poster import (
     GenerationRunOut,
@@ -82,8 +86,16 @@ def _format_run_out(run: GenerationRun, poster_override: Optional[dict[str, Any]
 @router.post("/generate", response_model=GenerationRunOut, status_code=status.HTTP_201_CREATED)
 def generate_poster(payload: PosterGenerateRequest, db: Session = Depends(get_db)):
     """Run the AI layout pipeline on user content and persist the run to Supabase."""
-    result = layout_pipeline.generate_poster(payload)
+    effective_engine, precheck = resolve_generation_governance(db, payload.engine)
+    effective_payload = (
+        payload
+        if effective_engine == payload.engine
+        else payload.model_copy(update={"engine": effective_engine})
+    )
+
+    result = layout_pipeline.generate_poster(effective_payload)
     poster_doc = result["poster"]
+    enriched_metrics = attach_run_governance_provenance(db, result, precheck)
 
     run = GenerationRun(
         title=payload.title.strip(),
@@ -94,7 +106,7 @@ def generate_poster(payload: PosterGenerateRequest, db: Session = Depends(get_db
         model_version=result["modelVersion"],
         retrieved_template_id=result["retrievedTemplateId"],
         candidate_templates=result["candidateTemplates"],
-        generation_metrics=result["generationMetrics"],
+        generation_metrics=enriched_metrics,
         input_payload=_sanitize_input_for_training(payload),
         request_features=result["requestFeatures"],
         generated_layout=_sanitize_layout_for_training(poster_doc),

@@ -120,3 +120,53 @@ export interface GenerationRunSummary {
   feedbackRating?: number | null;
   generationMetrics: Record<string, unknown>;
 }
+
+export interface GovernedModelSummary {
+  id: string;
+  model_name: string;
+  model_family: string;
+  semantic_version: string;
+  lifecycle_status: string;
+  compliance_status: string;
+  drift_status: string;
+  dataset_version?: string | null;
+}
+
+export interface PublicGovernanceStatus {
+  enabled: boolean;
+  clearml_mode: string;
+  runtime_enforcement: boolean;
+  overall_status: "compliant" | "degraded" | "policies_active" | "uninitialized" | "unavailable";
+  active_policies_count: number;
+  governed_datasets_count: number;
+  governed_models_count: number;
+  production_models: {
+    poster_layout_retriever?: GovernedModelSummary | null;
+    poster_layout_generator?: GovernedModelSummary | null;
+  };
+  non_production_candidates?: Record<string, GovernedModelSummary | null>;
+}
+
+export interface BackendHealthResponse {
+  status: string;
+  database: string;
+  inference_service: Record<string, unknown>;
+  governance?: PublicGovernanceStatus | null;
+  version: string;
+}
+
+export interface RunGovernanceProvenance {
+  governed: boolean;
+  requested_engine: string;
+  effective_engine: string;
+  fallback_triggered: boolean;
+  fallback_reason?: string | null;
+  governed_model_id?: string;
+  model_name?: string;
+  model_family?: string;
+  semantic_version?: string;
+  lifecycle_status?: string;
+  compliance_status?: string;
+  drift_status?: string;
+  dataset_version?: string | null;
+}

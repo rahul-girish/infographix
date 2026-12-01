@@ -1,6 +1,7 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import {
+  AlertTriangle,
   ArrowDown,
   ArrowUp,
   CheckCircle2,
@@ -14,6 +15,7 @@ import {
   Palette,
   Plus,
   RotateCcw,
+  ShieldCheck,
   Sparkles,
   Table2,
   Trash2,
@@ -24,7 +26,12 @@ import { assetsService } from "../services/assets";
 import { postersService } from "../services/posters";
 import { useDraftStore } from "../stores/draftStore";
 import { useEditorStore } from "../stores/editorStore";
-import type { GenerationRunSummary } from "../types";
+import type {
+  GenerationRunSummary,
+  GovernedModelSummary,
+  PublicGovernanceStatus,
+  RunGovernanceProvenance,
+} from "../types";
 
 const ACCENT_COLORS = [
   { name: "Indigo", hex: "#3458e8" },
@@ -69,11 +76,18 @@ export default function CreatePosterPage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [recentRuns, setRecentRuns] = useState<GenerationRunSummary[]>([]);
+  const [govStatus, setGovStatus] = useState<PublicGovernanceStatus | null>(null);
 
   useEffect(() => {
     void postersService
       .listRuns(8)
       .then(setRecentRuns)
+      .catch(() => {
+        /* ignore if backend isn't reachable yet */
+      });
+    void postersService
+      .getHealth()
+      .then((health) => setGovStatus(health.governance ?? null))
       .catch(() => {
         /* ignore if backend isn't reachable yet */
       });
@@ -136,6 +150,23 @@ export default function CreatePosterPage() {
           </div>
         </div>
         <div className="workspace-header-actions">
+          {govStatus && (
+            <span
+              className={`gov-status-pill gov-${govStatus.overall_status}`}
+              title={`MLOps Governance (${govStatus.clearml_mode} registry) • ${govStatus.active_policies_count} active policies`}
+            >
+              {govStatus.overall_status === "degraded" ? (
+                <AlertTriangle size={13} />
+              ) : (
+                <ShieldCheck size={13} />
+              )}
+              {govStatus.overall_status === "compliant"
+                ? "Governance: Compliant"
+                : govStatus.overall_status === "degraded"
+                  ? "Governance: Drift Guard Active"
+                  : `Governance: ${govStatus.active_policies_count} Policies Active`}
+            </span>
+          )}
           <span className="draft-saved-pill" title="Your inputs are saved automatically in this browser">
             <CheckCircle2 size={13} /> Draft auto-saved
           </span>
@@ -577,6 +608,67 @@ export default function CreatePosterPage() {
         </form>
 
         <aside className="runs-sidebar">
+          {govStatus && (
+            <div className="runs-card gov-sidebar-card">
+              <div className="runs-card-header">
+                <ShieldCheck size={16} />
+                <div>
+                  <strong>Model Governance</strong>
+                  <small>Policy gates • Dataset lineage • Drift guard</small>
+                </div>
+              </div>
+
+              <div className="gov-summary-chips">
+                <span>{govStatus.active_policies_count} policies</span>
+                <span>{govStatus.governed_datasets_count} datasets</span>
+                <span>{govStatus.clearml_mode === "clearml" ? "ClearML Live" : "Mock Registry"}</span>
+              </div>
+
+              <div className="gov-models-list">
+                {(
+                  [
+                    { family: "poster_layout_retriever", label: "Layout Retriever" },
+                    { family: "poster_layout_generator", label: "Neural Generator" },
+                  ] as const
+                ).map(({ family, label }) => {
+                  const activeModel: GovernedModelSummary | null | undefined =
+                    govStatus.production_models[family] ??
+                    govStatus.non_production_candidates?.[family];
+                  return (
+                    <div key={family} className="gov-model-row">
+                      <div className="gov-model-top">
+                        <strong>{label}</strong>
+                        {activeModel ? (
+                          <span
+                            className={`gov-stage-badge stage-${activeModel.lifecycle_status} comp-${activeModel.compliance_status}`}
+                          >
+                            {activeModel.lifecycle_status}
+                          </span>
+                        ) : (
+                          <span className="gov-stage-badge stage-unregistered">unregistered</span>
+                        )}
+                      </div>
+                      {activeModel ? (
+                        <div className="gov-model-meta">
+                          <span>v{activeModel.semantic_version}</span>
+                          <span>{activeModel.compliance_status}</span>
+                          {activeModel.drift_status !== "unknown" && (
+                            <span>drift: {activeModel.drift_status}</span>
+                          )}
+                          {activeModel.dataset_version && (
+                            <span title="Governed dataset lineage">{activeModel.dataset_version}</span>
+                          )}
+                        </div>
+                      ) : (
+                        <small className="gov-model-empty">Awaiting governance registration</small>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           <div className="runs-card">
             <div className="runs-card-header">
               <Database size={16} />
@@ -591,21 +683,37 @@ export default function CreatePosterPage() {
               </p>
             ) : (
               <div className="runs-list">
-                {recentRuns.map((run) => (
-                  <button
-                    key={run.id}
-                    type="button"
-                    className="run-row"
-                    onClick={() => navigate(`/editor/${run.id}`)}
-                  >
-                    <strong>{run.title}</strong>
-                    <div className="run-meta">
-                      <span>{run.engine}</span>
-                      {run.retrievedTemplateId && <span>tmpl #{run.retrievedTemplateId}</span>}
-                      {run.wasEdited && <span className="edited-badge">edited</span>}
-                    </div>
-                  </button>
-                ))}
+                {recentRuns.map((run) => {
+                  const runGov = run.generationMetrics?.governance as
+                    | RunGovernanceProvenance
+                    | undefined;
+                  return (
+                    <button
+                      key={run.id}
+                      type="button"
+                      className="run-row"
+                      onClick={() => navigate(`/editor/${run.id}`)}
+                    >
+                      <strong>{run.title}</strong>
+                      <div className="run-meta">
+                        <span>{run.engine}</span>
+                        {run.retrievedTemplateId && <span>tmpl #{run.retrievedTemplateId}</span>}
+                        {runGov?.fallback_triggered ? (
+                          <span className="gov-fallback-badge" title={runGov.fallback_reason || ""}>
+                            drift fallback
+                          </span>
+                        ) : (
+                          runGov?.governed && (
+                            <span className="gov-run-badge">
+                              {runGov.compliance_status === "compliant" ? "governed" : runGov.lifecycle_status}
+                            </span>
+                          )
+                        )}
+                        {run.wasEdited && <span className="edited-badge">edited</span>}
+                      </div>
+                    </button>
+                  );
+                })}
               </div>
             )}
           </div>
