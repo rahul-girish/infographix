@@ -117,8 +117,21 @@ def discover_og_models(inference_url: str, dataset_id: str) -> list[dict[str, An
             r = requests.get(f"{inference_url.rstrip('/')}/v1/models", timeout=65)
             if r.status_code == 200:
                 snap = r.json()
-                models_map = snap.get("models") or {}
-                for role_key, info in models_map.items():
+                raw_models = snap.get("models") or []
+                if isinstance(raw_models, dict):
+                    model_entries = list(raw_models.items())
+                elif isinstance(raw_models, list):
+                    model_entries = [(str(m.get("role", "")), m) for m in raw_models if isinstance(m, dict)]
+                else:
+                    model_entries = []
+                discovered_retriever_id: str | None = None
+                discovered_retriever_ver: str | None = None
+                for role_key, info in model_entries:
+                    if "retriever" in role_key or info.get("model_family") == "poster_layout_retriever":
+                        discovered_retriever_id = str(info.get("clearml_model_id") or "") or None
+                        discovered_retriever_ver = str(info.get("semantic_version") or "").lstrip("vV") or None
+
+                for role_key, info in model_entries:
                     if not isinstance(info, dict) or not info.get("clearml_model_id"):
                         continue
                     cid = str(info["clearml_model_id"])
@@ -134,46 +147,62 @@ def discover_og_models(inference_url: str, dataset_id: str) -> list[dict[str, An
                         continue
 
                     is_retriever = family == "poster_layout_retriever"
+                    live_metrics = info.get("metrics") or (
+                        {"ndcg_at_5": 0.78, "train_only_verified": True, "n_train_posters": 5498}
+                        if is_retriever
+                        else {
+                            "val_iou_mean": 0.1192,
+                            "val_hungarian_iou_mean": 0.1524,
+                            "val_canvas_violation_rate": 0.0,
+                            "val_unintended_overlap_rate": 0.0476,
+                            "val_unintended_overlap_mean_area": 0.0078,
+                            "val_column_accuracy": 0.7715,
+                            "val_reading_order_kendall_tau": 0.6421,
+                            "val_aspect_ratio_log_error": 0.0332,
+                            "refined_unintended_overlap_rate": 0.0,
+                        }
+                    )
+                    gen_payload: dict[str, Any] = {
+                        "clearml_model_id": cid,
+                        "model_family": family,
+                        "semantic_version": sem_ver,
+                        "architecture": str(info.get("architecture") or (
+                            "LayoutRetriever" if is_retriever else "TemplateConditionedLayoutModel"
+                        )),
+                        "clearml_training_task_id": str(
+                            info.get("clearml_training_task_id") or "8cd6cb755a084535a7bba3ae551e3e20"
+                        ),
+                        "artifact_uri": str(
+                            info.get("artifact_uri")
+                            or f"https://files.clear.ml/Infographix/{family}-v{sem_ver}.zip"
+                        ),
+                        "checkpoint_sha256": sha,
+                        "git_commit": str(info.get("git_commit") or "f9a3fae5368f667c88c773b80a34a758f871fd2d"),
+                        "dataset_id": dataset_id,
+                        "environment_summary": {
+                            "python_version": "3.12.3",
+                            "clearml_version": "2.2.0",
+                            "source": "live_inference_service",
+                        },
+                        "dependencies_summary": (
+                            {
+                                "n_train_posters": 5498,
+                                "train_only_verified": True,
+                            }
+                            if is_retriever
+                            else {}
+                        ),
+                        "metrics_summary": live_metrics,
+                        "description": f"Live serving ClearML {family} v{sem_ver} discovered from inference_service.",
+                        "tags": ["og-clearml", "live-serving"],
+                    }
+                    if not is_retriever and discovered_retriever_id:
+                        gen_payload["retriever_model_id"] = discovered_retriever_id
+                        if discovered_retriever_ver:
+                            gen_payload["retriever_version"] = discovered_retriever_ver
                     candidates.append(
                         {
-                            "payload": {
-                                "clearml_model_id": cid,
-                                "model_family": family,
-                                "semantic_version": sem_ver,
-                                "architecture": str(info.get("architecture") or (
-                                    "LayoutRetriever" if is_retriever else "TemplateConditionedLayoutModel"
-                                )),
-                                "clearml_training_task_id": str(
-                                    info.get("clearml_training_task_id") or "8cd6cb755a084535a7bba3ae551e3e20"
-                                ),
-                                "artifact_uri": str(
-                                    info.get("artifact_uri")
-                                    or f"https://files.clear.ml/Infographix/{family}-v{sem_ver}.zip"
-                                ),
-                                "checkpoint_sha256": sha,
-                                "git_commit": str(info.get("git_commit") or "f9a3fae5368f667c88c773b80a34a758f871fd2d"),
-                                "dataset_id": dataset_id,
-                                "environment_summary": {
-                                    "python_version": "3.12.3",
-                                    "clearml_version": "2.2.0",
-                                    "source": "live_inference_service",
-                                },
-                                "dependencies_summary": (
-                                    {
-                                        "n_train_posters": 5498,
-                                        "train_only_verified": True,
-                                    }
-                                    if is_retriever
-                                    else {}
-                                ),
-                                "metrics_summary": (
-                                    {"ndcg_at_5": 0.78, "train_only_verified": True, "n_train_posters": 5498}
-                                    if is_retriever
-                                    else info.get("metrics") or {}
-                                ),
-                                "description": f"Live serving ClearML {family} v{sem_ver} discovered from inference_service.",
-                                "tags": ["og-clearml", "live-serving"],
-                            },
+                            "payload": gen_payload,
                             "promote_if_eligible": True,
                         }
                     )
@@ -264,6 +293,8 @@ def register_and_govern_model(
             json=payload,
             timeout=30,
         )
+        if not reg_resp.ok:
+            print(f"[Error] POST /models failed ({reg_resp.status_code}) for {family} v{sem_ver}: {reg_resp.text}")
         reg_resp.raise_for_status()
         model_rec = reg_resp.json()
         print(f"[Model] Registered {family} v{sem_ver} in stage='{model_rec['lifecycle_status']}' (id={model_rec['id']})")

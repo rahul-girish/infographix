@@ -1,0 +1,2251 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Technical and MLOps reference for Infographix, an AI-powered scientific poster generation platform.">
+      
+      
+      
+        <link rel="canonical" href="https://rahul-girish.github.io/infographix/getting-started/configuration/">
+      
+      
+        <link rel="prev" href="../quickstart/">
+      
+      
+        <link rel="next" href="../../architecture/overview/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+    
+    
+      
+        <title>Configuration & Env Vars - Infographix Documentation</title>
+      
+    
+    
+      <link rel="stylesheet" href="../../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto:300,300i,400,400i,700,700i%7CRoboto+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Roboto";--md-code-font:"Roboto Mono"}</style>
+      
+    
+    
+    <script>__md_scope=new URL("../..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="teal">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#configuration-environment-variables" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="../.." title="Infographix Documentation" class="md-header__button md-logo" aria-label="Infographix Documentation" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Infographix Documentation
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Configuration & Env Vars
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: light)" data-md-color-scheme="default" data-md-color-primary="indigo" data-md-color-accent="teal"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="(prefers-color-scheme: dark)" data-md-color-scheme="slate" data-md-color-primary="indigo" data-md-color-accent="teal"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/rahul-girish/infographix" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    rahul-girish/infographix
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../.." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    
+    
+      <li class="md-tabs__item md-tabs__item--active">
+        <a href="../quickstart/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Getting Started
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../architecture/overview/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Architecture
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../services/backend-api/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Services
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../ml-pipeline/features-and-data/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  ML Pipeline
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../mlops/model-registry-versioning/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  MLOps
+
+        </a>
+      </li>
+    
+  
+
+      
+        
+  
+  
+  
+  
+    
+    
+      <li class="md-tabs__item">
+        <a href="../../operations/deployment/" class="md-tabs__link">
+          
+  
+  
+    
+  
+  Operations
+
+        </a>
+      </li>
+    
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="../.." title="Infographix Documentation" class="md-nav__button md-logo" aria-label="Infographix Documentation" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    Infographix Documentation
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/rahul-girish/infographix" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    rahul-girish/infographix
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+        
+        
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--active md-nav__item--section md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_2" checked>
+        
+          
+          <label class="md-nav__link" for="__nav_2" id="__nav_2_label" tabindex="">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Getting Started
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_2_label" aria-expanded="true">
+          <label class="md-nav__title" for="__nav_2">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Getting Started
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../quickstart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Quickstart
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Configuration & Env Vars
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Configuration & Env Vars
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#backend-api-backendappcoreconfigpy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Backend API (backend/app/core/config.py)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#governance-module-backendappgovernanceconfigpy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Governance Module (backend/app/governance/config.py)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#inference-service-inference_serviceappconfigpy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Inference Service (inference_service/app/config.py)
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Inference Service (inference_service/app/config.py)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#core-clearml-registry" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Core &amp; ClearML Registry
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#model-selection-execution" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Model Selection &amp; Execution
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#adaptation-data-elementsparquet" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Adaptation Data (elements.parquet)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#monitoring-drift-alert-webhook" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Monitoring, Drift &amp; Alert Webhook
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#frontend-frontendenvexample" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Frontend (frontend/.env.example)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#retraining-container-retrainingenvexample" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Retraining Container (retraining/.env.example)
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_3" >
+        
+          
+          <label class="md-nav__link" for="__nav_3" id="__nav_3_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Architecture
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_3_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_3">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Architecture
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../architecture/overview/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    System Overview
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../architecture/database/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Database & Migrations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_4" >
+        
+          
+          <label class="md-nav__link" for="__nav_4" id="__nav_4_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Services
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_4_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_4">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Services
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../services/backend-api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Backend API
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../services/inference-service/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Inference Service
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../services/frontend/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Frontend Web App
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_5" >
+        
+          
+          <label class="md-nav__link" for="__nav_5" id="__nav_5_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    ML Pipeline
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_5_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_5">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    ML Pipeline
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ml-pipeline/features-and-data/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Features & Data
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ml-pipeline/retrieval-and-clustering/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Retrieval & Clustering
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ml-pipeline/neural-layout/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Neural Layout Model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../ml-pipeline/adaptation-and-rendering/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Adaptation & Rendering
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_6" >
+        
+          
+          <label class="md-nav__link" for="__nav_6" id="__nav_6_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    MLOps
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_6">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    MLOps
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../mlops/model-registry-versioning/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Model Registry & Versioning
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../mlops/governance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Governance Control Plane
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../mlops/monitoring-and-drift/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Monitoring & Drift Detection
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../mlops/retraining-and-cicd/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Retraining & CI/CD
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+    
+    
+    
+      
+      
+        
+      
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+          
+        
+        <input class="md-nav__toggle md-toggle md-toggle--indeterminate" type="checkbox" id="__nav_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Operations
+  
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+          <label class="md-nav__title" for="__nav_7">
+            <span class="md-nav__icon md-icon"></span>
+            
+  
+    Operations
+  
+
+          </label>
+          <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/deployment/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Deployment Guide
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../operations/testing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Testing Guide
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+          </ul>
+        </nav>
+      
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#backend-api-backendappcoreconfigpy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Backend API (backend/app/core/config.py)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#governance-module-backendappgovernanceconfigpy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Governance Module (backend/app/governance/config.py)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#inference-service-inference_serviceappconfigpy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Inference Service (inference_service/app/config.py)
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Inference Service (inference_service/app/config.py)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#core-clearml-registry" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Core &amp; ClearML Registry
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#model-selection-execution" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Model Selection &amp; Execution
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#adaptation-data-elementsparquet" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Adaptation Data (elements.parquet)
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#monitoring-drift-alert-webhook" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Monitoring, Drift &amp; Alert Webhook
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#frontend-frontendenvexample" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Frontend (frontend/.env.example)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#retraining-container-retrainingenvexample" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Retraining Container (retraining/.env.example)
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+    <a href="https://github.com/rahul-girish/infographix/edit/main/docs/getting-started/configuration.md" title="Edit this page" class="md-content__button md-icon" rel="edit">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M10 20H6V4h7v5h5v3.1l2-2V8l-6-6H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h4zm10.2-7c.1 0 .3.1.4.2l1.3 1.3c.2.2.2.6 0 .8l-1 1-2.1-2.1 1-1c.1-.1.2-.2.4-.2m0 3.9L14.1 23H12v-2.1l6.1-6.1z"/></svg>
+    </a>
+  
+  
+
+
+<h1 id="configuration-environment-variables">Configuration &amp; Environment Variables<a class="headerlink" href="#configuration-environment-variables" title="Permanent link">&para;</a></h1>
+<p>Infographix uses Pydantic <code>BaseSettings</code> across its Python services and Vite <code>VITE_*</code> variables for the frontend. Never commit <code>.env</code> files or secrets to git (<code>.env</code>, <code>backend/.env</code>, <code>.mydvc/credentials</code>, and <code>clearml.conf</code> are gitignored).</p>
+<hr />
+<h2 id="backend-api-backendappcoreconfigpy">Backend API (<code>backend/app/core/config.py</code>)<a class="headerlink" href="#backend-api-backendappcoreconfigpy" title="Permanent link">&para;</a></h2>
+<p>Loaded from <code>backend/.env</code>.</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Variable</th>
+<th style="text-align: left;">Default</th>
+<th style="text-align: left;">Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><code>PROJECT_NAME</code></td>
+<td style="text-align: left;"><code>"Infographix MLOps API"</code></td>
+<td style="text-align: left;">OpenAPI title.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>API_V1_STR</code></td>
+<td style="text-align: left;"><code>"/api/v1"</code></td>
+<td style="text-align: left;">Primary API prefix (also mounted at <code>/api</code> as compatibility alias).</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>PORT</code></td>
+<td style="text-align: left;"><code>8000</code></td>
+<td style="text-align: left;">HTTP server port.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>DATABASE_URL</code></td>
+<td style="text-align: left;"><code>sqlite:///backend/infographix_local.db</code></td>
+<td style="text-align: left;">SQLAlchemy DB URL. Production uses Supabase PostgreSQL (<code>postgresql+psycopg2://...pooler.supabase.com:5432/postgres?sslmode=require</code>).</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>INFERENCE_SERVICE_URL</code></td>
+<td style="text-align: left;"><code>None</code></td>
+<td style="text-align: left;">Base URL of the standalone <code>inference_service</code> (e.g. <code>http://127.0.0.1:8001</code>). <strong>Required</strong> for <code>/api/v1/generate</code> (returns <code>503</code> if unset).</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>INFERENCE_TIMEOUT_SECONDS</code></td>
+<td style="text-align: left;"><code>120.0</code></td>
+<td style="text-align: left;">HTTP timeout for calls to <code>inference_service</code>.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>DEFAULT_ENGINE</code></td>
+<td style="text-align: left;"><code>"adaptation"</code></td>
+<td style="text-align: left;">Default layout engine forwarded when request omits <code>engine</code>.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>CORS_ORIGINS</code></td>
+<td style="text-align: left;"><code>["http://localhost:5173", "http://localhost:3000", "http://127.0.0.1:5173", "http://127.0.0.1:3000"]</code></td>
+<td style="text-align: left;">Allowed CORS origins (JSON list or comma-separated).</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>KEEPALIVE_ENABLED</code></td>
+<td style="text-align: left;"><code>True</code></td>
+<td style="text-align: left;">Enable background pinger to <code>INFERENCE_SERVICE_URL/health/live</code>.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>KEEPALIVE_INTERVAL_SECONDS</code></td>
+<td style="text-align: left;"><code>600.0</code></td>
+<td style="text-align: left;">Peer keepalive interval (seconds).</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>KEEPALIVE_TIMEOUT_SECONDS</code></td>
+<td style="text-align: left;"><code>10.0</code></td>
+<td style="text-align: left;">Peer keepalive request timeout.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>DB_KEEPALIVE_ENABLED</code></td>
+<td style="text-align: left;"><code>True</code></td>
+<td style="text-align: left;">Enable daily DB keepalive query on non-SQLite databases (prevents Supabase free-tier auto-pause).</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>DB_KEEPALIVE_INTERVAL_SECONDS</code></td>
+<td style="text-align: left;"><code>86400.0</code></td>
+<td style="text-align: left;">DB keepalive interval (seconds).</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="governance-module-backendappgovernanceconfigpy">Governance Module (<code>backend/app/governance/config.py</code>)<a class="headerlink" href="#governance-module-backendappgovernanceconfigpy" title="Permanent link">&para;</a></h2>
+<p>Loaded alongside Backend settings.</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Variable</th>
+<th style="text-align: left;">Default</th>
+<th style="text-align: left;">Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><code>GOV_AUTH_MODE</code></td>
+<td style="text-align: left;"><code>"strict"</code></td>
+<td style="text-align: left;"><code>"strict"</code> (fail-closed; requires Service Token or HS256 JWT) or <code>"dev"</code> (also permits <code>X-Actor-Id</code> / <code>X-Actor-Role</code> headers).</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>GOV_JWT_SECRET</code></td>
+<td style="text-align: left;"><code>None</code></td>
+<td style="text-align: left;">HS256 shared secret for Bearer JWT verification.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>GOV_JWT_AUDIENCE</code></td>
+<td style="text-align: left;"><code>None</code></td>
+<td style="text-align: left;">Optional expected <code>aud</code> JWT claim.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>GOV_SERVICE_TOKENS</code></td>
+<td style="text-align: left;"><code>"{}"</code></td>
+<td style="text-align: left;">JSON map <code>{"&lt;token&gt;": {"actor_id": "...", "role": "..."}}</code> for CI/CD and service actors.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>GOV_CLEARML_MODE</code></td>
+<td style="text-align: left;"><code>"mock"</code></td>
+<td style="text-align: left;"><code>"mock"</code> (offline/test) or <code>"clearml"</code> (live ClearML Registry sync).</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>GOV_CLEARML_PROJECT_NAME</code></td>
+<td style="text-align: left;"><code>"Infographix"</code></td>
+<td style="text-align: left;">ClearML project name for live registry adapter.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>GOV_SEED_DEFAULT_POLICIES</code></td>
+<td style="text-align: left;"><code>True</code></td>
+<td style="text-align: left;">Automatically seed the 8 default policies during app startup lifespan.</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="inference-service-inference_serviceappconfigpy">Inference Service (<code>inference_service/app/config.py</code>)<a class="headerlink" href="#inference-service-inference_serviceappconfigpy" title="Permanent link">&para;</a></h2>
+<p>Loaded from <code>inference_service/.env</code>.</p>
+<h3 id="core-clearml-registry">Core &amp; ClearML Registry<a class="headerlink" href="#core-clearml-registry" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Variable</th>
+<th style="text-align: left;">Default</th>
+<th style="text-align: left;">Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><code>SERVICE_NAME</code></td>
+<td style="text-align: left;"><code>"Infographix Inference Service"</code></td>
+<td style="text-align: left;">Service display name.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>SERVICE_VERSION</code></td>
+<td style="text-align: left;"><code>"1.0.0"</code></td>
+<td style="text-align: left;">Service version reported in <code>/health/*</code>.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>PORT</code></td>
+<td style="text-align: left;"><code>8001</code></td>
+<td style="text-align: left;">Listening port.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>LOG_LEVEL</code></td>
+<td style="text-align: left;"><code>"INFO"</code></td>
+<td style="text-align: left;">Python logging level.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>CORS_ORIGINS</code></td>
+<td style="text-align: left;"><code>["*"]</code></td>
+<td style="text-align: left;">Allowed CORS origins.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>CLEARML_API_ACCESS_KEY</code></td>
+<td style="text-align: left;"><code>None</code></td>
+<td style="text-align: left;">ClearML Cloud API access key.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>CLEARML_API_SECRET_KEY</code></td>
+<td style="text-align: left;"><code>None</code></td>
+<td style="text-align: left;">ClearML Cloud API secret key.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>CLEARML_API_HOST</code></td>
+<td style="text-align: left;"><code>"https://api.clear.ml"</code></td>
+<td style="text-align: left;">ClearML API endpoint.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>CLEARML_WEB_HOST</code></td>
+<td style="text-align: left;"><code>"https://app.clear.ml"</code></td>
+<td style="text-align: left;">ClearML Web UI URL.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>CLEARML_FILES_HOST</code></td>
+<td style="text-align: left;"><code>"https://files.clear.ml"</code></td>
+<td style="text-align: left;">ClearML Files server URL.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>CLEARML_PROJECT_NAME</code></td>
+<td style="text-align: left;"><code>"Infographix"</code></td>
+<td style="text-align: left;">ClearML project containing registered models.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>CLEARML_FORCE_DOWNLOAD</code></td>
+<td style="text-align: left;"><code>False</code></td>
+<td style="text-align: left;">Bypass local ClearML artifact cache on startup.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>CLEARML_CACHE_DIR</code></td>
+<td style="text-align: left;"><code>None</code></td>
+<td style="text-align: left;">Optional custom cache directory.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="model-selection-execution">Model Selection &amp; Execution<a class="headerlink" href="#model-selection-execution" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Variable</th>
+<th style="text-align: left;">Default</th>
+<th style="text-align: left;">Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><code>RETRIEVER_MODEL_FAMILY</code></td>
+<td style="text-align: left;"><code>"poster_layout_retriever"</code></td>
+<td style="text-align: left;">ClearML model family for retrieval.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>RETRIEVER_MODEL_ID</code></td>
+<td style="text-align: left;"><code>None</code></td>
+<td style="text-align: left;">Exact ClearML model ID for retriever (highest precedence).</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>RETRIEVER_MODEL_VERSION</code></td>
+<td style="text-align: left;"><code>None</code></td>
+<td style="text-align: left;">Exact semantic version for retriever.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>RETRIEVER_LIFECYCLE_STAGE</code></td>
+<td style="text-align: left;"><code>None</code></td>
+<td style="text-align: left;">Lifecycle tag (<code>staging</code>, <code>production</code>) — must resolve unambiguously to 1 model.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>NEURAL_MODEL_FAMILY</code></td>
+<td style="text-align: left;"><code>"poster_layout_generator"</code></td>
+<td style="text-align: left;">ClearML model family for neural generator.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>NEURAL_MODEL_ID</code></td>
+<td style="text-align: left;"><code>None</code></td>
+<td style="text-align: left;">Exact ClearML model ID for neural model.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>NEURAL_MODEL_VERSION</code></td>
+<td style="text-align: left;"><code>None</code></td>
+<td style="text-align: left;">Exact semantic version for neural model.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>NEURAL_LIFECYCLE_STAGE</code></td>
+<td style="text-align: left;"><code>None</code></td>
+<td style="text-align: left;">Lifecycle tag (<code>staging</code>, <code>production</code>) for neural model.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>DEFAULT_ENGINE</code></td>
+<td style="text-align: left;"><code>"neural"</code></td>
+<td style="text-align: left;">Default engine (<code>"neural"</code> or <code>"adaptation"</code>).</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>TORCH_DEVICE</code></td>
+<td style="text-align: left;"><code>"cpu"</code></td>
+<td style="text-align: left;">PyTorch execution device.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>NEURAL_USE_REFINER</code></td>
+<td style="text-align: left;"><code>True</code></td>
+<td style="text-align: left;">Apply <code>NeuralLayoutRefiner</code> post-processing to neural outputs.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>EAGER_LOAD_ADAPTATION_DATA</code></td>
+<td style="text-align: left;"><code>False</code></td>
+<td style="text-align: left;">Load <code>elements.parquet</code> at startup even when <code>DEFAULT_ENGINE=neural</code>.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>SKIP_STARTUP_INIT</code></td>
+<td style="text-align: left;"><code>False</code></td>
+<td style="text-align: left;">Skip model loading during FastAPI lifespan (used in unit tests).</td>
+</tr>
+</tbody>
+</table>
+<h3 id="adaptation-data-elementsparquet">Adaptation Data (<code>elements.parquet</code>)<a class="headerlink" href="#adaptation-data-elementsparquet" title="Permanent link">&para;</a></h3>
+<p>Precedence order is strictly enforced without silent fallback: Local cache → Private S3 → Direct URL → ClearML Dataset → <code>minidvc</code> snapshot.</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Variable</th>
+<th style="text-align: left;">Default</th>
+<th style="text-align: left;">Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><code>ELEMENTS_PARQUET_PATH</code></td>
+<td style="text-align: left;"><code>"/app/data_cache/elements.parquet"</code></td>
+<td style="text-align: left;">Local file path / cache destination.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>ELEMENTS_PARQUET_SHA256</code></td>
+<td style="text-align: left;"><code>None</code></td>
+<td style="text-align: left;">Expected SHA-256 hex digest for integrity verification.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>AWS_ACCESS_KEY_ID</code> / <code>AWS_SECRET_ACCESS_KEY</code> / <code>AWS_DEFAULT_REGION</code></td>
+<td style="text-align: left;"><code>None</code></td>
+<td style="text-align: left;">Credentials for private S3 bucket.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>S3_BUCKET_NAME</code> / <code>S3_OBJECT_KEY</code></td>
+<td style="text-align: left;"><code>None</code></td>
+<td style="text-align: left;">Private S3 object location for <code>elements.parquet</code>.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>ELEMENTS_PARQUET_URL</code></td>
+<td style="text-align: left;"><code>None</code></td>
+<td style="text-align: left;">Direct HTTPS URL for <code>elements.parquet</code>.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>CLEARML_DATASET_ID</code> / <code>CLEARML_DATASET_NAME</code> / <code>CLEARML_DATASET_VERSION</code></td>
+<td style="text-align: left;"><code>None</code></td>
+<td style="text-align: left;">ClearML Dataset source.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>MINIDVC_SNAPSHOT</code></td>
+<td style="text-align: left;"><code>None</code></td>
+<td style="text-align: left;"><code>minidvc</code> snapshot name (e.g. <code>v3</code>).</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>MINIDVC_CLIENT_ID</code> / <code>MINIDVC_CLIENT_SECRET</code> / <code>MINIDVC_REFRESH_TOKEN</code></td>
+<td style="text-align: left;"><code>None</code></td>
+<td style="text-align: left;">Google Drive OAuth credentials for <code>minidvc</code>.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="monitoring-drift-alert-webhook">Monitoring, Drift &amp; Alert Webhook<a class="headerlink" href="#monitoring-drift-alert-webhook" title="Permanent link">&para;</a></h3>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Variable</th>
+<th style="text-align: left;">Default</th>
+<th style="text-align: left;">Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><code>METRICS_ENABLED</code></td>
+<td style="text-align: left;"><code>True</code></td>
+<td style="text-align: left;">Expose <code>/metrics</code>, <code>/v1/monitoring/drift</code>, <code>/v1/monitoring/alert-webhook</code>.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>METRICS_AUTH_TOKEN</code></td>
+<td style="text-align: left;"><code>None</code></td>
+<td style="text-align: left;">Optional Bearer token protecting <code>GET /metrics</code>.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>DRIFT_WINDOW_SIZE</code></td>
+<td style="text-align: left;"><code>100</code></td>
+<td style="text-align: left;">Sliding window size for online PSI/KS drift computation.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>DRIFT_MIN_SAMPLES</code></td>
+<td style="text-align: left;"><code>10</code></td>
+<td style="text-align: left;">Minimum requests before drift alerts can fire.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>DRIFT_PSI_THRESHOLD</code></td>
+<td style="text-align: left;"><code>0.20</code></td>
+<td style="text-align: left;">PSI threshold that sets <code>infographix_drift_alert_active = 1</code>.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>GRAFANA_OTLP_ENDPOINT</code></td>
+<td style="text-align: left;"><code>None</code></td>
+<td style="text-align: left;">Grafana Cloud OTLP base URL (e.g. <code>https://otlp-gateway-prod-....grafana.net/otlp</code>).</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>GRAFANA_INSTANCE_ID</code></td>
+<td style="text-align: left;"><code>None</code></td>
+<td style="text-align: left;">Grafana Cloud numeric instance ID (Basic Auth username).</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>GRAFANA_API_KEY</code></td>
+<td style="text-align: left;"><code>None</code></td>
+<td style="text-align: left;">Grafana Cloud Metrics Publisher API token.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>GRAFANA_PUSH_INTERVAL_SECONDS</code></td>
+<td style="text-align: left;"><code>15.0</code></td>
+<td style="text-align: left;">OTLP push interval (minimum <code>5.0</code>).</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>ALERT_WEBHOOK_SECRET</code></td>
+<td style="text-align: left;"><code>None</code></td>
+<td style="text-align: left;">Shared secret for <code>POST /v1/monitoring/alert-webhook</code>.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>GITHUB_DISPATCH_TOKEN</code></td>
+<td style="text-align: left;"><code>None</code></td>
+<td style="text-align: left;">GitHub PAT with <code>repo</code> scope to trigger <code>repository_dispatch</code>.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>GITHUB_REPO</code></td>
+<td style="text-align: left;"><code>"rahul-girish/infographix"</code></td>
+<td style="text-align: left;">Target GitHub repository for dispatch events.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>ALERT_RETRAIN_COOLDOWN_SECONDS</code></td>
+<td style="text-align: left;"><code>3600.0</code></td>
+<td style="text-align: left;">Cooldown window between automated drift-triggered dispatches.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>BACKEND_SERVICE_URL</code></td>
+<td style="text-align: left;"><code>None</code></td>
+<td style="text-align: left;">Backend URL for reverse keepalive pinger.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>KEEPALIVE_ENABLED</code></td>
+<td style="text-align: left;"><code>False</code></td>
+<td style="text-align: left;">Enable inference-to-backend keepalive daemon.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>KEEPALIVE_INTERVAL_SECONDS</code></td>
+<td style="text-align: left;"><code>300.0</code></td>
+<td style="text-align: left;">Keepalive interval (seconds).</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>KEEPALIVE_TIMEOUT_SECONDS</code></td>
+<td style="text-align: left;"><code>5.0</code></td>
+<td style="text-align: left;">Keepalive timeout (seconds).</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="frontend-frontendenvexample">Frontend (<code>frontend/.env.example</code>)<a class="headerlink" href="#frontend-frontendenvexample" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Variable</th>
+<th style="text-align: left;">Default</th>
+<th style="text-align: left;">Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><code>VITE_API_BASE_URL</code></td>
+<td style="text-align: left;"><code>http://localhost:10000/api</code> (falls back to <code>"/api"</code> in code)</td>
+<td style="text-align: left;">Base URL for Axios requests (<code>postersService</code> appends <code>/v1/...</code>).</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="retraining-container-retrainingenvexample">Retraining Container (<code>retraining/.env.example</code>)<a class="headerlink" href="#retraining-container-retrainingenvexample" title="Permanent link">&para;</a></h2>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Variable</th>
+<th style="text-align: left;">Default</th>
+<th style="text-align: left;">Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><code>CLEARML_API_ACCESS_KEY</code> / <code>CLEARML_API_SECRET_KEY</code></td>
+<td style="text-align: left;">Required</td>
+<td style="text-align: left;">ClearML credentials for task tracking, retriever download, and candidate registration.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>RETRIEVER_MODEL_VERSION</code></td>
+<td style="text-align: left;"><code>"2.1.0"</code></td>
+<td style="text-align: left;">ClearML semantic version of <code>poster_layout_retriever</code> to load.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>MINIDVC_SNAPSHOT</code></td>
+<td style="text-align: left;"><code>"v3"</code></td>
+<td style="text-align: left;">Base <code>minidvc</code> feature snapshot to pull.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>NEW_MINIDVC_SNAPSHOT</code></td>
+<td style="text-align: left;"><code>"auto"</code></td>
+<td style="text-align: left;">New snapshot tag after Supabase ingestion (<code>auto</code> increments <code>vN</code> → <code>vN+1</code>).</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>PUSH_MINIDVC_SNAPSHOT</code></td>
+<td style="text-align: left;"><code>"true"</code></td>
+<td style="text-align: left;">Push newly created snapshot to Google Drive remote.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>MINIDVC_CLIENT_ID</code> / <code>MINIDVC_CLIENT_SECRET</code> / <code>MINIDVC_REFRESH_TOKEN</code></td>
+<td style="text-align: left;">Required for remote pull/push</td>
+<td style="text-align: left;">OAuth credentials for <code>minidvc</code>.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>DATABASE_URL</code></td>
+<td style="text-align: left;">Optional</td>
+<td style="text-align: left;">Supabase PostgreSQL URL for HITL run ingestion.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>SUPABASE_MIN_RATING</code></td>
+<td style="text-align: left;"><code>4</code></td>
+<td style="text-align: left;">Minimum <code>feedback_rating</code> to qualify unedited runs as training data.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>SUPABASE_OVERSAMPLE_FACTOR</code></td>
+<td style="text-align: left;"><code>3</code></td>
+<td style="text-align: left;">Train-only oversampling multiplier for ingested HITL posters.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>RETRAIN_FEEDBACK_THRESHOLD</code></td>
+<td style="text-align: left;"><code>100</code></td>
+<td style="text-align: left;">Pending valid HITL runs required by <code>retraining/check_trigger.py</code> to trigger retraining.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>DRIFT_FOCUS_ORIENTATION</code> / <code>DRIFT_MIN_ELEMENTS</code> / <code>DRIFT_OVERSAMPLE_FACTOR</code></td>
+<td style="text-align: left;">Optional</td>
+<td style="text-align: left;">Train-only oversampling controls for drifted production regimes.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>MIN_VAL_IOU</code> / <code>MAX_VAL_OVERLAP_RATE</code> / <code>MIN_VAL_COL_ACC</code></td>
+<td style="text-align: left;"><code>0.08</code> / <code>0.12</code> / <code>0.60</code></td>
+<td style="text-align: left;">Post-training quality gates (exit code <code>2</code> on rejection).</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>SEMANTIC_VERSION</code></td>
+<td style="text-align: left;"><code>"auto"</code></td>
+<td style="text-align: left;">Version to register (<code>auto</code> bumps patch version from latest ClearML model, starting at <code>2.2.1</code>).</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>PROMOTE_STAGE</code></td>
+<td style="text-align: left;"><code>None</code></td>
+<td style="text-align: left;">Optional immediate promotion stage after gate pass.</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>RENDER_DEPLOY_HOOK_URL</code></td>
+<td style="text-align: left;"><code>None</code></td>
+<td style="text-align: left;">Optional Render deploy hook invoked after promotion.</td>
+</tr>
+</tbody>
+</table>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "../..", "features": ["navigation.tabs", "navigation.sections", "navigation.expand", "navigation.top", "navigation.indexes", "search.suggest", "search.highlight", "content.code.copy", "content.code.annotate", "content.action.edit"], "search": "../../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": null}</script>
+    
+    
+      <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>
